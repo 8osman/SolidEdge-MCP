@@ -1703,6 +1703,100 @@ def delete_part_configuration(name: str) -> dict:
     return feature_manager.delete_part_configuration(name)
 
 
+# === Interpart Copy / Link ===
+
+
+def add_copied_part(source_path: str) -> dict:
+    """Insert a part as a merged design body (CopiedPart).
+
+    Args:
+        source_path: Full file path to the source part (.par)
+    """
+    return feature_manager.add_copied_part(source_path)
+
+
+def add_copy_construction(source_path: str) -> dict:
+    """Insert a part as a construction body (CopyConstruction).
+
+    Args:
+        source_path: Full file path to the source part (.par)
+    """
+    return feature_manager.add_copy_construction(source_path)
+
+
+def list_interpart_links() -> dict:
+    """List all interpart construction links in the active document."""
+    return feature_manager.list_interpart_links()
+
+
+def get_interpart_link_info(index: int) -> dict:
+    """Query detailed properties of an interpart construction link.
+
+    Args:
+        index: 0-based index of the link
+    """
+    return feature_manager.get_interpart_link_info(index)
+
+
+def update_interpart_link(index: int) -> dict:
+    """Refresh an interpart construction link from its source document.
+
+    Args:
+        index: 0-based index of the link
+    """
+    return feature_manager.update_interpart_link(index)
+
+
+# === Family of Parts (Part-Level) ===
+
+
+def add_part_family_member(name: str) -> dict:
+    """Create a Family of Parts member (variant) in the active Part document.
+
+    This is PART-level FOP (design table variants within a .par file),
+    distinct from assembly-level family placement tools.
+
+    Args:
+        name: Name for the new family member
+    """
+    return feature_manager.add_part_family_member(name)
+
+
+def set_part_family_member_variable(member_index: int, variable_name: str, value: float) -> dict:
+    """Override a dimension/variable value for a specific family member.
+
+    Args:
+        member_index: 0-based index of the family member
+        variable_name: Name of the variable to override
+        value: New value for the variable
+    """
+    return feature_manager.set_part_family_member_variable(member_index, variable_name, value)
+
+
+def suppress_part_family_member_feature(member_index: int, feature_name: str) -> dict:
+    """Suppress a feature for a specific family member.
+
+    Args:
+        member_index: 0-based index of the family member
+        feature_name: Name of the feature to suppress in this member
+    """
+    return feature_manager.suppress_part_family_member_feature(member_index, feature_name)
+
+
+def get_part_family_member_status(member_index: int) -> dict:
+    """Check status and properties of a part family member.
+
+    Args:
+        member_index: 0-based index of the family member
+    """
+    return feature_manager.get_part_family_member_status(member_index)
+
+
+def list_part_family_members() -> dict:
+    """List all Family of Parts members in the active Part document."""
+    return feature_manager.list_part_family_members()
+
+
 # === Diagnostics ===
 
 
@@ -1974,5 +2068,17 @@ def register(mcp):
     mcp.tool()(add_part_configuration)
     mcp.tool()(apply_part_configuration)
     mcp.tool()(delete_part_configuration)
+    # Group 10: Interpart Copy/Link (5)
+    mcp.tool()(add_copied_part)
+    mcp.tool()(add_copy_construction)
+    mcp.tool()(list_interpart_links)
+    mcp.tool()(get_interpart_link_info)
+    mcp.tool()(update_interpart_link)
+    # Group 11: Family of Parts - Part Level (5)
+    mcp.tool()(add_part_family_member)
+    mcp.tool()(set_part_family_member_variable)
+    mcp.tool()(suppress_part_family_member_feature)
+    mcp.tool()(get_part_family_member_status)
+    mcp.tool()(list_part_family_members)
     # Diagnostics
     mcp.tool(name="diagnose_feature")(diagnose_feature_tool)

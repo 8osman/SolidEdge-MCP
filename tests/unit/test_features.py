@@ -5911,3 +5911,464 @@ class TestCreateSlotSyncMultiBody:
         result = feature_mgr.create_slot_sync_multi_body(0.005, 0.01, "Reverse")
         assert result["status"] == "created"
         assert result["direction"] == "Reverse"
+
+
+# ============================================================================
+# INTERPART COPY / LINK
+# ============================================================================
+
+
+class TestAddCopiedPart:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        copied_parts = MagicMock()
+        copied_part = MagicMock()
+        copied_part.Name = "CopiedPart1"
+        copied_parts.Add.return_value = copied_part
+        model.CopiedParts = copied_parts
+
+        result = feature_mgr.add_copied_part("C:/parts/source.par")
+        assert result["status"] == "created"
+        assert result["type"] == "copied_part"
+        assert result["source"] == "C:/parts/source.par"
+        assert result["name"] == "CopiedPart1"
+        copied_parts.Add.assert_called_once_with("C:/parts/source.par")
+
+    def test_no_base_feature(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.add_copied_part("C:/parts/source.par")
+        assert "error" in result
+        assert "No base feature" in result["error"]
+
+    def test_com_returns_none(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        copied_parts = MagicMock()
+        copied_parts.Add.return_value = None
+        model.CopiedParts = copied_parts
+
+        result = feature_mgr.add_copied_part("C:/parts/source.par")
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.CopiedParts = MagicMock()
+        model.CopiedParts.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.add_copied_part("C:/parts/source.par")
+        assert "error" in result
+        assert "COM error" in result["error"]
+
+
+class TestAddCopyConstruction:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        constructions = MagicMock()
+        construction = MagicMock()
+        construction.Name = "CopyConst1"
+        constructions.Add.return_value = construction
+        doc.CopyConstructions = constructions
+
+        result = feature_mgr.add_copy_construction("C:/parts/ref.par")
+        assert result["status"] == "created"
+        assert result["type"] == "copy_construction"
+        assert result["source"] == "C:/parts/ref.par"
+        assert result["name"] == "CopyConst1"
+        constructions.Add.assert_called_once_with("C:/parts/ref.par")
+
+    def test_com_returns_none(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        constructions = MagicMock()
+        constructions.Add.return_value = None
+        doc.CopyConstructions = constructions
+
+        result = feature_mgr.add_copy_construction("C:/parts/ref.par")
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        doc.CopyConstructions = MagicMock()
+        doc.CopyConstructions.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.add_copy_construction("C:/parts/ref.par")
+        assert "error" in result
+        assert "COM error" in result["error"]
+
+
+class TestListInterpartLinks:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        link1 = MagicMock()
+        link1.Name = "Link1"
+        link1.SourceDocument = "C:/parts/a.par"
+        link1.IsUpToDate = True
+        link1.Status = 2
+        link2 = MagicMock()
+        link2.Name = "Link2"
+        link2.SourceDocument = "C:/parts/b.par"
+        link2.IsUpToDate = False
+        link2.Status = 3
+        links = MagicMock()
+        links.Count = 2
+        links.Item.side_effect = lambda i: [None, link1, link2][i]
+        doc.Constructions = links
+
+        result = feature_mgr.list_interpart_links()
+        assert result["status"] == "success"
+        assert result["count"] == 2
+        assert len(result["links"]) == 2
+        assert result["links"][0]["name"] == "Link1"
+        assert result["links"][0]["index"] == 0
+        assert result["links"][1]["name"] == "Link2"
+        assert result["links"][1]["index"] == 1
+
+    def test_empty(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        links = MagicMock()
+        links.Count = 0
+        doc.Constructions = links
+
+        result = feature_mgr.list_interpart_links()
+        assert result["status"] == "success"
+        assert result["count"] == 0
+        assert result["links"] == []
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        type(doc).Constructions = property(
+            lambda self: (_ for _ in ()).throw(Exception("No constructions"))
+        )
+
+        result = feature_mgr.list_interpart_links()
+        assert "error" in result
+
+
+class TestGetInterpartLinkInfo:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        link = MagicMock()
+        link.Name = "InterpartLink1"
+        link.SourceDocument = "C:/parts/source.par"
+        link.IsUpToDate = True
+        link.Status = 2
+        link.Type = 1
+        link.Suppressed = False
+        links = MagicMock()
+        links.Count = 1
+        links.Item.return_value = link
+        doc.Constructions = links
+
+        result = feature_mgr.get_interpart_link_info(0)
+        assert result["status"] == "success"
+        assert result["index"] == 0
+        assert result["name"] == "InterpartLink1"
+        assert result["sourcedocument"] == "C:/parts/source.par"
+        assert result["isuptodate"] is True
+        assert result["link_status"] == 2
+        assert result["link_type"] == 1
+
+    def test_invalid_index_negative(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        links = MagicMock()
+        links.Count = 1
+        doc.Constructions = links
+
+        result = feature_mgr.get_interpart_link_info(-1)
+        assert "error" in result
+        assert "Invalid link index" in result["error"]
+
+    def test_invalid_index_too_large(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        links = MagicMock()
+        links.Count = 2
+        doc.Constructions = links
+
+        result = feature_mgr.get_interpart_link_info(5)
+        assert "error" in result
+        assert "Invalid link index" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        type(doc).Constructions = property(
+            lambda self: (_ for _ in ()).throw(Exception("COM error"))
+        )
+
+        result = feature_mgr.get_interpart_link_info(0)
+        assert "error" in result
+
+
+class TestUpdateInterpartLink:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        link = MagicMock()
+        link.Name = "Link1"
+        links = MagicMock()
+        links.Count = 1
+        links.Item.return_value = link
+        doc.Constructions = links
+
+        result = feature_mgr.update_interpart_link(0)
+        assert result["status"] == "updated"
+        assert result["index"] == 0
+        assert result["name"] == "Link1"
+        link.Update.assert_called_once()
+
+    def test_invalid_index(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        links = MagicMock()
+        links.Count = 0
+        doc.Constructions = links
+
+        result = feature_mgr.update_interpart_link(0)
+        assert "error" in result
+        assert "Invalid link index" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        link = MagicMock()
+        link.Update.side_effect = Exception("Update failed")
+        links = MagicMock()
+        links.Count = 1
+        links.Item.return_value = link
+        doc.Constructions = links
+
+        result = feature_mgr.update_interpart_link(0)
+        assert "error" in result
+        assert "Update failed" in result["error"]
+
+
+# ============================================================================
+# FAMILY OF PARTS (PART-LEVEL)
+# ============================================================================
+
+
+class TestAddPartFamilyMember:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        members = MagicMock()
+        members.Add.return_value = member
+        members.Count = 1
+        doc.FamilyMembers = members
+
+        result = feature_mgr.add_part_family_member("Variant_A")
+        assert result["status"] == "created"
+        assert result["type"] == "part_family_member"
+        assert result["name"] == "Variant_A"
+        assert result["total_members"] == 1
+        members.Add.assert_called_once_with("Variant_A")
+
+    def test_com_returns_none(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        members = MagicMock()
+        members.Add.return_value = None
+        doc.FamilyMembers = members
+
+        result = feature_mgr.add_part_family_member("BadMember")
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        doc.FamilyMembers = MagicMock()
+        doc.FamilyMembers.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.add_part_family_member("FailMember")
+        assert "error" in result
+        assert "COM error" in result["error"]
+
+
+class TestSetPartFamilyMemberVariable:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        members = MagicMock()
+        members.Count = 2
+        members.Item.return_value = member
+        doc.FamilyMembers = members
+
+        result = feature_mgr.set_part_family_member_variable(0, "Length", 0.05)
+        assert result["status"] == "set"
+        assert result["member_index"] == 0
+        assert result["variable"] == "Length"
+        assert result["value"] == 0.05
+        member.AddVariable.assert_called_once_with("Length", 0.05)
+
+    def test_invalid_index_negative(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        members = MagicMock()
+        members.Count = 2
+        doc.FamilyMembers = members
+
+        result = feature_mgr.set_part_family_member_variable(-1, "Length", 0.05)
+        assert "error" in result
+        assert "Invalid member index" in result["error"]
+
+    def test_invalid_index_too_large(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        members = MagicMock()
+        members.Count = 2
+        doc.FamilyMembers = members
+
+        result = feature_mgr.set_part_family_member_variable(5, "Length", 0.05)
+        assert "error" in result
+        assert "Invalid member index" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        member.AddVariable.side_effect = Exception("Variable not found")
+        members = MagicMock()
+        members.Count = 1
+        members.Item.return_value = member
+        doc.FamilyMembers = members
+
+        result = feature_mgr.set_part_family_member_variable(0, "BadVar", 0.1)
+        assert "error" in result
+        assert "Variable not found" in result["error"]
+
+
+class TestSuppressPartFamilyMemberFeature:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        members = MagicMock()
+        members.Count = 1
+        members.Item.return_value = member
+        doc.FamilyMembers = members
+
+        result = feature_mgr.suppress_part_family_member_feature(0, "Hole1")
+        assert result["status"] == "suppressed"
+        assert result["member_index"] == 0
+        assert result["feature"] == "Hole1"
+        member.AddSuppressedFeature.assert_called_once_with("Hole1")
+
+    def test_invalid_index(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        members = MagicMock()
+        members.Count = 1
+        doc.FamilyMembers = members
+
+        result = feature_mgr.suppress_part_family_member_feature(3, "Hole1")
+        assert "error" in result
+        assert "Invalid member index" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        member.AddSuppressedFeature.side_effect = Exception("Feature not found")
+        members = MagicMock()
+        members.Count = 1
+        members.Item.return_value = member
+        doc.FamilyMembers = members
+
+        result = feature_mgr.suppress_part_family_member_feature(0, "BadFeature")
+        assert "error" in result
+        assert "Feature not found" in result["error"]
+
+
+class TestGetPartFamilyMemberStatus:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        member.Name = "Variant_A"
+        member.Status = 2  # seStatusUpToDate
+        member.FileName = "C:/parts/variant_a.par"
+        member.NumberOfVariables = 3
+        member.NumberOfSuppressedFeatures = 1
+        members = MagicMock()
+        members.Count = 1
+        members.Item.return_value = member
+        doc.FamilyMembers = members
+
+        result = feature_mgr.get_part_family_member_status(0)
+        assert result["status"] == "success"
+        assert result["member_index"] == 0
+        assert result["name"] == "Variant_A"
+        assert result["member_status"] == "up_to_date"
+        assert result["member_status_code"] == 2
+        assert result["filename"] == "C:/parts/variant_a.par"
+        assert result["numberofvariables"] == 3
+        assert result["numberofsuppressedfeatures"] == 1
+
+    def test_status_unknown(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member = MagicMock()
+        member.Name = "Variant_B"
+        member.Status = 0  # seStatusUnknown
+        members = MagicMock()
+        members.Count = 1
+        members.Item.return_value = member
+        doc.FamilyMembers = members
+
+        result = feature_mgr.get_part_family_member_status(0)
+        assert result["status"] == "success"
+        assert result["member_status"] == "unknown"
+        assert result["member_status_code"] == 0
+
+    def test_invalid_index(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        members = MagicMock()
+        members.Count = 0
+        doc.FamilyMembers = members
+
+        result = feature_mgr.get_part_family_member_status(0)
+        assert "error" in result
+        assert "Invalid member index" in result["error"]
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        type(doc).FamilyMembers = property(
+            lambda self: (_ for _ in ()).throw(Exception("COM error"))
+        )
+
+        result = feature_mgr.get_part_family_member_status(0)
+        assert "error" in result
+
+
+class TestListPartFamilyMembers:
+    def test_success(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        member1 = MagicMock()
+        member1.Name = "Variant_A"
+        member1.Status = 2
+        member1.FileName = "C:/parts/va.par"
+        member2 = MagicMock()
+        member2.Name = "Variant_B"
+        member2.Status = 3
+        member2.FileName = "C:/parts/vb.par"
+        members = MagicMock()
+        members.Count = 2
+        members.Item.side_effect = lambda i: [None, member1, member2][i]
+        doc.FamilyMembers = members
+
+        result = feature_mgr.list_part_family_members()
+        assert result["status"] == "success"
+        assert result["count"] == 2
+        assert len(result["members"]) == 2
+        assert result["members"][0]["name"] == "Variant_A"
+        assert result["members"][0]["index"] == 0
+        assert result["members"][1]["name"] == "Variant_B"
+        assert result["members"][1]["index"] == 1
+
+    def test_empty(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        members = MagicMock()
+        members.Count = 0
+        doc.FamilyMembers = members
+
+        result = feature_mgr.list_part_family_members()
+        assert result["status"] == "success"
+        assert result["count"] == 0
+        assert result["members"] == []
+
+    def test_exception(self, feature_mgr, managers):
+        _, _, doc, _, _, _ = managers
+        type(doc).FamilyMembers = property(
+            lambda self: (_ for _ in ()).throw(Exception("COM error"))
+        )
+
+        result = feature_mgr.list_part_family_members()
+        assert "error" in result

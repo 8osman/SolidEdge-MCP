@@ -68,7 +68,7 @@ class FeatureManager:
                         pass
                 return None, {
                     "error": "Feature operation failed - COM API returned None",
-                    "details": "The Solid Edge COM API did not create the feature."
+                    "details": "The Solid Edge COM API did not create the feature.",
                 }
 
             # Verify feature count increased if we were able to read it
@@ -83,7 +83,7 @@ class FeatureManager:
                                 pass
                         return None, {
                             "error": "Feature not added to model",
-                            "details": f"Feature count before: {feature_count_before}, after: {feature_count_after}."
+                            "details": f"Feature count before: {feature_count_before}, after: {feature_count_after}.",
                         }
                 except Exception:
                     pass
@@ -110,6 +110,7 @@ class FeatureManager:
         """
         try:
             from .query import QueryManager
+
             bbox_data = QueryManager(self.doc_manager).get_bounding_box()
             if "error" in bbox_data:
                 return
@@ -145,7 +146,7 @@ class FeatureManager:
         try:
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
-            
+
             if not profile:
                 return {"error": "No active sketch profile. Create and close a sketch first"}
             # Get the models collection
@@ -163,9 +164,9 @@ class FeatureManager:
             # for direction="Normal".  Swap igRight ↔ igLeft on the Front plane so that
             # "Normal" → igLeft (+Y) and "Reverse" → igRight (-Y).
             # igSymmetric is left unchanged (symmetric extrudes are unaffected by plane).
-            if (
-                self.sketch_manager.get_active_plane_index() == 3
-                and dir_const in (DirectionConstants.igRight, DirectionConstants.igLeft)
+            if self.sketch_manager.get_active_plane_index() == 3 and dir_const in (
+                DirectionConstants.igRight,
+                DirectionConstants.igLeft,
             ):
                 dir_const = (
                     DirectionConstants.igLeft
@@ -185,7 +186,9 @@ class FeatureManager:
                 else:
                     # Try legacy first (SE 2024)
                     result, err = self._perform_feature_call(
-                        lambda: models.AddFiniteExtrudedProtrusion(1, (profile,), dir_const, distance),
+                        lambda: models.AddFiniteExtrudedProtrusion(
+                            1, (profile,), dir_const, distance
+                        ),
                         consumes_profiles=True,
                     )
                     # If legacy failed, try SE 2026 path with fresh profile from Sketches
@@ -195,12 +198,16 @@ class FeatureManager:
                             sketch = doc_sketches.Item(1)
                             sketch_profile = sketch.Profile
                             result, err = self._perform_feature_call(
-                                lambda: models.AddFiniteExtrudedProtrusion(1, (sketch_profile,), dir_const, distance),
+                                lambda: models.AddFiniteExtrudedProtrusion(
+                                    1, (sketch_profile,), dir_const, distance
+                                ),
                                 consumes_profiles=True,
                             )
                         except Exception as e2:
-                            err = {"error": f"SE 2026 fallback also failed: {e2}",
-                                   "traceback": traceback.format_exc()}
+                            err = {
+                                "error": f"SE 2026 fallback also failed: {e2}",
+                                "traceback": traceback.format_exc(),
+                            }
             else:
                 # For Cut and Intersect, use ExtrudedCutouts
                 if models.Count == 0:
@@ -210,7 +217,7 @@ class FeatureManager:
                         "debug_operation_eq_Add": operation == "Add",
                         "debug_profile": repr(type(profile)),
                         "debug_models_count": models.Count,
-                }
+                    }
                 model = models.Item(1)
                 cutouts = model.ExtrudedCutouts
                 result, err = self._perform_feature_call(
@@ -520,7 +527,7 @@ class FeatureManager:
             chamfers = model.Chamfers
             result, err = self._perform_feature_call(
                 lambda: chamfers.AddUnequalSetback(len(edge_list), edge_list, distance1, distance2),
-                consumes_profiles=False
+                consumes_profiles=False,
             )
             if err:
                 return err
@@ -578,7 +585,7 @@ class FeatureManager:
             chamfers = model.Chamfers
             result, err = self._perform_feature_call(
                 lambda: chamfers.AddEqualSetback(len(edge_list), edge_list, distance),
-                consumes_profiles=False
+                consumes_profiles=False,
             )
             if err:
                 return err
@@ -968,16 +975,20 @@ class FeatureManager:
 
             # Closing diameter line (top → bottom along the axis side)
             r = self.sketch_manager.draw_line(
-                center_x, center_y + radius,
-                center_x, center_y - radius,
+                center_x,
+                center_y + radius,
+                center_x,
+                center_y - radius,
             )
             if "error" in r:
                 return r
 
             # Construction axis along the diameter (bottom → top)
             r = self.sketch_manager.set_axis_of_revolution(
-                center_x, center_y - radius,
-                center_x, center_y + radius,
+                center_x,
+                center_y - radius,
+                center_x,
+                center_y + radius,
             )
             if "error" in r:
                 return r
@@ -1834,7 +1845,9 @@ class FeatureManager:
             models = doc.Models
 
             # AddBody
-            result, err = self._perform_feature_call(lambda: models.AddBody(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddBody(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2028,7 +2041,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddAutoSimplify(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddAutoSimplify(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2042,7 +2057,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddSimplifyEnclosure(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddSimplifyEnclosure(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2056,7 +2073,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddSimplifyDuplicate(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddSimplifyDuplicate(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2070,7 +2089,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddLocalSimplifyEnclosure(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddLocalSimplifyEnclosure(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2468,7 +2489,10 @@ class FeatureManager:
                 "type": "extruded_cutout_through_all",
                 "direction": direction,
             }
-            if direction in ("Normal", "Reverse") and self.sketch_manager.get_active_plane_index() == 3:
+            if (
+                direction in ("Normal", "Reverse")
+                and self.sketch_manager.get_active_plane_index() == 3
+            ):
                 _world_dir = "world -Y" if direction == "Normal" else "world +Y"
                 response["warning"] = (
                     f"Front plane cutout used direction='{direction}' ({_world_dir} only). "
@@ -2833,7 +2857,9 @@ class FeatureManager:
             normal_side = DirectionConstants.igRight
 
             result, err = self._perform_feature_call(
-                lambda: ref_planes.AddNormalToCurveAtDistance(profile, distance, ignore_natural, normal_side),
+                lambda: ref_planes.AddNormalToCurveAtDistance(
+                    profile, distance, ignore_natural, normal_side
+                ),
                 consumes_profiles=False,
             )
             if err:
@@ -2937,7 +2963,12 @@ class FeatureManager:
 
             result, err = self._perform_feature_call(
                 lambda: ref_planes.AddNormalToCurveAtDistanceAlongCurve(
-                    profile, distance_along, ignore_natural, normal_side, pivot_plane, pivot_end_const
+                    profile,
+                    distance_along,
+                    ignore_natural,
+                    normal_side,
+                    pivot_plane,
+                    pivot_end_const,
                 ),
                 consumes_profiles=False,
             )
@@ -3441,9 +3472,7 @@ class FeatureManager:
 
             # AddBaseTabWithMultipleProfiles
             result, err = self._perform_feature_call(
-                lambda: models.AddBaseTabWithMultipleProfiles(
-                    1, (profile,), thickness
-                ),
+                lambda: models.AddBaseTabWithMultipleProfiles(1, (profile,), thickness),
                 consumes_profiles=True,
             )
             if err:
@@ -4235,7 +4264,9 @@ class FeatureManager:
                 edge_list.append(face_edges.Item(ei))
 
             chamfers = model.Chamfers
-            _feature = chamfers.AddUnequalSetback(face, len(edge_list), edge_list, distance1, distance2)
+            _feature = chamfers.AddUnequalSetback(
+                face, len(edge_list), edge_list, distance1, distance2
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -4295,7 +4326,9 @@ class FeatureManager:
 
             chamfers = model.Chamfers
             angle_rad = math.radians(angle)
-            _feature = chamfers.AddSetbackAngle(face, len(edge_list), edge_list, distance, angle_rad)
+            _feature = chamfers.AddSetbackAngle(
+                face, len(edge_list), edge_list, distance, angle_rad
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -5444,16 +5477,20 @@ class FeatureManager:
 
             # Closing diameter line (top → bottom along the axis side)
             r = self.sketch_manager.draw_line(
-                center_x, center_y + radius,
-                center_x, center_y - radius,
+                center_x,
+                center_y + radius,
+                center_x,
+                center_y - radius,
             )
             if "error" in r:
                 return r
 
             # Construction axis along the diameter (bottom → top)
             r = self.sketch_manager.set_axis_of_revolution(
-                center_x, center_y - radius,
-                center_x, center_y + radius,
+                center_x,
+                center_y - radius,
+                center_x,
+                center_y + radius,
             )
             if "error" in r:
                 return r
@@ -5574,7 +5611,10 @@ class FeatureManager:
                 "type": "extruded_cutout_through_next",
                 "direction": direction,
             }
-            if direction in ("Normal", "Reverse") and self.sketch_manager.get_active_plane_index() == 3:
+            if (
+                direction in ("Normal", "Reverse")
+                and self.sketch_manager.get_active_plane_index() == 3
+            ):
                 _world_dir = "world -Y" if direction == "Normal" else "world +Y"
                 response["warning"] = (
                     f"Front plane cutout used direction='{direction}' ({_world_dir} only). "
@@ -9040,7 +9080,9 @@ class FeatureManager:
             side_const = side_map.get(side, DirectionConstants.igRight)
 
             flanges = model.Flanges
-            _feature = flanges.AddFlangeByFace(edge, ref_face, side_const, flange_length, None, bend_radius)
+            _feature = flanges.AddFlangeByFace(
+                edge, ref_face, side_const, flange_length, None, bend_radius
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -9095,7 +9137,9 @@ class FeatureManager:
             flanges = model.Flanges
             # AddByBendDeductionOrBendAllowance(pLocatedEdge, FlangeSide, FlangeLength,
             #   vtKeyPointOrTangentFace, vtKeyPointFlags, ...)
-            _feature = flanges.AddByBendDeductionOrBendAllowance(edge, side_const, flange_length, None, 0)
+            _feature = flanges.AddByBendDeductionOrBendAllowance(
+                edge, side_const, flange_length, None, 0
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -12500,9 +12544,7 @@ class FeatureManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def recognize_and_create_patterns(
-        self, tolerance: float = 0.001
-    ) -> dict[str, Any]:
+    def recognize_and_create_patterns(self, tolerance: float = 0.001) -> dict[str, Any]:
         """
         Auto-recognize and create patterns from existing geometry.
 
@@ -12571,9 +12613,7 @@ class FeatureManager:
                 profiles = all_profiles
 
             if len(profiles) < 2:
-                return {
-                    "error": f"Loft requires at least 2 profiles, got {len(profiles)}."
-                }
+                return {"error": f"Loft requires at least 2 profiles, got {len(profiles)}."}
 
             v_profiles, v_types, v_origins = self._make_loft_variant_arrays(profiles)
 
@@ -12584,8 +12624,7 @@ class FeatureManager:
             for idx in guide_edge_indices:
                 if idx < 0 or idx >= edges.Count:
                     return {
-                        "error": f"Invalid guide_edge_index {idx}. "
-                        f"Body has {edges.Count} edges."
+                        "error": f"Invalid guide_edge_index {idx}. Body has {edges.Count} edges."
                     }
                 guide_edges.append(edges.Item(idx + 1))
 
@@ -12764,5 +12803,354 @@ class FeatureManager:
                     }
 
             return {"error": f"Configuration '{name}' not found"}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # INTERPART COPY / LINK
+    # =================================================================
+
+    def add_copied_part(self, source_path: str) -> dict[str, Any]:
+        """
+        Insert a part as a merged design body (CopiedPart).
+
+        Uses Models.AddCopiedPart() from Part.tlb CopiedParts interface.
+
+        Args:
+            source_path: Full file path to the source part (.par)
+
+        Returns:
+            Dict with status and source info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+            if models.Count == 0:
+                return {"error": "No base feature - create a feature first"}
+            model = models.Item(1)
+            result = model.CopiedParts.Add(source_path)
+            if result is None:
+                return {"error": "CopiedPart creation failed: COM returned None"}
+            name = getattr(result, "Name", "CopiedPart")
+            return {
+                "status": "created",
+                "type": "copied_part",
+                "source": source_path,
+                "name": name,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_copy_construction(self, source_path: str) -> dict[str, Any]:
+        """
+        Insert a part as a construction body (CopyConstruction).
+
+        Uses CopyConstructions.Add() from Part.tlb.
+
+        Args:
+            source_path: Full file path to the source part (.par)
+
+        Returns:
+            Dict with status and source info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            constructions = doc.CopyConstructions
+            result = constructions.Add(source_path)
+            if result is None:
+                return {"error": "CopyConstruction creation failed: COM returned None"}
+            name = getattr(result, "Name", "CopyConstruction")
+            return {
+                "status": "created",
+                "type": "copy_construction",
+                "source": source_path,
+                "name": name,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def list_interpart_links(self) -> dict[str, Any]:
+        """
+        Enumerate all interpart construction links in the active document.
+
+        Uses doc.Constructions (InterpartConstructions collection) from Part.tlb.
+
+        Returns:
+            Dict with status, count, and list of link info dicts
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            links = doc.Constructions
+            result = []
+            for i in range(1, links.Count + 1):
+                link = links.Item(i)
+                info: dict[str, Any] = {
+                    "index": i - 1,
+                    "name": getattr(link, "Name", f"Link{i}"),
+                }
+                with contextlib.suppress(Exception):
+                    info["source_document"] = link.SourceDocument
+                with contextlib.suppress(Exception):
+                    info["is_up_to_date"] = link.IsUpToDate
+                with contextlib.suppress(Exception):
+                    info["status"] = link.Status
+                result.append(info)
+            return {"status": "success", "count": links.Count, "links": result}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_interpart_link_info(self, index: int) -> dict[str, Any]:
+        """
+        Query detailed properties of an interpart construction link.
+
+        Uses InterpartConstruction interface (12 methods, 21 properties) from Part.tlb.
+
+        Args:
+            index: 0-based index of the link in the Constructions collection
+
+        Returns:
+            Dict with link properties (name, source, status, etc.)
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            links = doc.Constructions
+            if index < 0 or index >= links.Count:
+                return {
+                    "error": f"Invalid link index {index}. Valid range: 0..{links.Count - 1}",
+                }
+            link = links.Item(index + 1)
+            info: dict[str, Any] = {
+                "status": "success",
+                "index": index,
+                "name": getattr(link, "Name", f"Link{index + 1}"),
+            }
+            # "link_" prefix avoids clashing with the top-level "status" key
+            prop_key_map = {
+                "SourceDocument": "sourcedocument",
+                "IsUpToDate": "isuptodate",
+                "Status": "link_status",
+                "Type": "link_type",
+                "Suppressed": "suppressed",
+                "ModelingModeType": "modelingmodetype",
+                "IsTable": "istable",
+                "SourceFeatureName": "sourcefeaturename",
+            }
+            for prop, key in prop_key_map.items():
+                with contextlib.suppress(Exception):
+                    info[key] = getattr(link, prop)
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def update_interpart_link(self, index: int) -> dict[str, Any]:
+        """
+        Refresh an interpart construction link from its source document.
+
+        Args:
+            index: 0-based index of the link in the Constructions collection
+
+        Returns:
+            Dict with status
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            links = doc.Constructions
+            if index < 0 or index >= links.Count:
+                return {
+                    "error": f"Invalid link index {index}. Valid range: 0..{links.Count - 1}",
+                }
+            link = links.Item(index + 1)
+            link.Update()
+            return {
+                "status": "updated",
+                "index": index,
+                "name": getattr(link, "Name", f"Link{index + 1}"),
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # FAMILY OF PARTS (PART-LEVEL)
+    # =================================================================
+
+    def add_part_family_member(self, name: str) -> dict[str, Any]:
+        """
+        Create a Family of Parts member (variant) in the active Part document.
+
+        Uses doc.FamilyMembers.Add() from Part.tlb.
+        This is PART-level FOP (design table variants within a .par file),
+        distinct from assembly-level family placement tools.
+
+        Args:
+            name: Name for the new family member
+
+        Returns:
+            Dict with status and member info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            members = doc.FamilyMembers
+            member = members.Add(name)
+            if member is None:
+                return {"error": "Family member creation failed: COM returned None"}
+            return {
+                "status": "created",
+                "type": "part_family_member",
+                "name": name,
+                "total_members": members.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_part_family_member_variable(
+        self, member_index: int, variable_name: str, value: float
+    ) -> dict[str, Any]:
+        """
+        Override a dimension/variable value for a specific family member.
+
+        Uses FamilyMember.AddVariable() from Part.tlb.
+
+        Args:
+            member_index: 0-based index of the family member
+            variable_name: Name of the variable to override
+            value: New value for the variable
+
+        Returns:
+            Dict with status
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            members = doc.FamilyMembers
+            if member_index < 0 or member_index >= members.Count:
+                return {
+                    "error": f"Invalid member index {member_index}. "
+                    f"Valid range: 0..{members.Count - 1}",
+                }
+            member = members.Item(member_index + 1)
+            member.AddVariable(variable_name, value)
+            return {
+                "status": "set",
+                "member_index": member_index,
+                "variable": variable_name,
+                "value": value,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def suppress_part_family_member_feature(
+        self, member_index: int, feature_name: str
+    ) -> dict[str, Any]:
+        """
+        Suppress a feature for a specific family member.
+
+        Uses FamilyMember.AddSuppressedFeature() from Part.tlb.
+
+        Args:
+            member_index: 0-based index of the family member
+            feature_name: Name of the feature to suppress in this member
+
+        Returns:
+            Dict with status
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            members = doc.FamilyMembers
+            if member_index < 0 or member_index >= members.Count:
+                return {
+                    "error": f"Invalid member index {member_index}. "
+                    f"Valid range: 0..{members.Count - 1}",
+                }
+            member = members.Item(member_index + 1)
+            member.AddSuppressedFeature(feature_name)
+            return {
+                "status": "suppressed",
+                "member_index": member_index,
+                "feature": feature_name,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_part_family_member_status(self, member_index: int) -> dict[str, Any]:
+        """
+        Check status and properties of a part family member.
+
+        Uses FamilyMember interface (17 methods, 25 properties) from Part.tlb.
+
+        Args:
+            member_index: 0-based index of the family member
+
+        Returns:
+            Dict with member name, status, and other properties
+        """
+        try:
+            from .constants import FamilyMemberStatusConstants
+
+            doc = self.doc_manager.get_active_document()
+            members = doc.FamilyMembers
+            if member_index < 0 or member_index >= members.Count:
+                return {
+                    "error": f"Invalid member index {member_index}. "
+                    f"Valid range: 0..{members.Count - 1}",
+                }
+            member = members.Item(member_index + 1)
+
+            status_map = {
+                FamilyMemberStatusConstants.seStatusUnknown: "unknown",
+                FamilyMemberStatusConstants.seStatusNotCreated: "not_created",
+                FamilyMemberStatusConstants.seStatusUpToDate: "up_to_date",
+                FamilyMemberStatusConstants.seStatusOutOfDate: "out_of_date",
+                FamilyMemberStatusConstants.seStatusLinkBroken: "link_broken",
+                FamilyMemberStatusConstants.seStatusCreating: "creating",
+            }
+
+            info: dict[str, Any] = {
+                "status": "success",
+                "member_index": member_index,
+                "name": getattr(member, "Name", f"Member{member_index + 1}"),
+            }
+            with contextlib.suppress(Exception):
+                raw_status = member.Status
+                info["member_status"] = status_map.get(raw_status, f"unknown({raw_status})")
+                info["member_status_code"] = raw_status
+            for prop in (
+                "FileName",
+                "NumberOfVariables",
+                "NumberOfSuppressedFeatures",
+            ):
+                with contextlib.suppress(Exception):
+                    info[prop.lower()] = getattr(member, prop)
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def list_part_family_members(self) -> dict[str, Any]:
+        """
+        List all Family of Parts members in the active Part document.
+
+        Uses doc.FamilyMembers collection from Part.tlb.
+
+        Returns:
+            Dict with status, count, and list of member info dicts
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            members = doc.FamilyMembers
+            result = []
+            for i in range(1, members.Count + 1):
+                member = members.Item(i)
+                info: dict[str, Any] = {
+                    "index": i - 1,
+                    "name": getattr(member, "Name", f"Member{i}"),
+                }
+                with contextlib.suppress(Exception):
+                    info["status"] = member.Status
+                with contextlib.suppress(Exception):
+                    info["file_name"] = member.FileName
+                result.append(info)
+            return {
+                "status": "success",
+                "count": members.Count,
+                "members": result,
+            }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

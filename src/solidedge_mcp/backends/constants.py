@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -337,6 +337,17 @@ class AssemblyGlobalConstants:
     seAssemblyGlobalDefaultMaterial = 19
     seAssemblyGlobalEndCapType = 20
     seAssemblyGlobalAdjustableTubes = 21
+
+
+class FamilyMemberStatusConstants:
+    """Part-level Family of Parts member status (from constant.tlb FamilyMemberStatusConstants)"""
+
+    seStatusUnknown = 0
+    seStatusNotCreated = 1
+    seStatusUpToDate = 2
+    seStatusOutOfDate = 3
+    seStatusLinkBroken = 4
+    seStatusCreating = 5
 
 
 class FoldTypeConstants:
