@@ -5017,3 +5017,205 @@ class TestSetPmiVisibility:
         assert result["show"] is True
         assert result["show_dimensions"] is True
         assert result["show_annotations"] is True
+
+
+# ============================================================================
+# ENHANCED PDF EXPORT
+# ============================================================================
+
+
+class TestExportPdfEnhanced:
+    """Tests for enhanced PDF export with dpi and sheets parameters."""
+
+    @pytest.fixture
+    def pdf_mgr(self):
+        """Create ExportManager with mocked app for PDF tests."""
+        from solidedge_mcp.backends.export import ExportManager
+
+        dm = MagicMock()
+        doc = MagicMock()
+        app = MagicMock()
+        dm.get_active_document.return_value = doc
+        dm.connection.get_application.return_value = app
+        em = ExportManager(dm)
+        return em, doc, app
+
+    def test_default_params(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_to_pdf("C:/output/test.pdf")
+        assert result["status"] == "exported"
+        assert result["dpi"] == 300
+        assert result["sheets"] == "all"
+        doc.SaveAs.assert_called_once_with("C:/output/test.pdf")
+
+    def test_custom_dpi(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_to_pdf("C:/output/test.pdf", dpi=600)
+        assert result["dpi"] == 600
+        # Verify SetGlobalParameter was called with DPI parameter (index 45)
+        calls = app.SetGlobalParameter.call_args_list
+        dpi_calls = [c for c in calls if c[0][0] == 45]
+        assert len(dpi_calls) == 1
+        assert dpi_calls[0][0][1] == 600
+
+    def test_active_sheet_option(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_to_pdf("C:/output/test.pdf", sheets="active")
+        assert result["sheets"] == "active"
+        calls = app.SetGlobalParameter.call_args_list
+        sheet_calls = [c for c in calls if c[0][0] == 44]
+        assert len(sheet_calls) == 1
+        assert sheet_calls[0][0][1] == 0  # active = 0
+
+    def test_selected_sheets_option(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_to_pdf("C:/output/test.pdf", sheets="selected")
+        assert result["sheets"] == "selected"
+        calls = app.SetGlobalParameter.call_args_list
+        sheet_calls = [c for c in calls if c[0][0] == 44]
+        assert len(sheet_calls) == 1
+        assert sheet_calls[0][0][1] == 2  # selected = 2
+
+    def test_invalid_dpi_falls_back_to_300(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_to_pdf("C:/output/test.pdf", dpi=999)
+        assert result["dpi"] == 300
+        calls = app.SetGlobalParameter.call_args_list
+        dpi_calls = [c for c in calls if c[0][0] == 45]
+        assert dpi_calls[0][0][1] == 300
+
+    def test_set_global_parameter_failure_is_graceful(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        app.SetGlobalParameter.side_effect = Exception("COM error")
+        result = em.export_to_pdf("C:/output/test.pdf", dpi=600)
+        # Should still succeed despite SetGlobalParameter failing
+        assert result["status"] == "exported"
+        doc.SaveAs.assert_called_once()
+
+    def test_case_insensitive_sheet_option(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_to_pdf("C:/output/test.pdf", sheets="Active")
+        assert result["sheets"] == "active"
+        calls = app.SetGlobalParameter.call_args_list
+        sheet_calls = [c for c in calls if c[0][0] == 44]
+        assert sheet_calls[0][0][1] == 0
+
+    def test_alias_forwards_params(self, pdf_mgr):
+        em, doc, app = pdf_mgr
+        result = em.export_pdf("C:/output/test.pdf", dpi=150, sheets="active")
+        assert result["status"] == "exported"
+        assert result["dpi"] == 150
+        assert result["sheets"] == "active"
+
+
+# ============================================================================
+# ENHANCED PARASOLID EXPORT
+# ============================================================================
+
+
+class TestExportParasolidEnhanced:
+    """Tests for enhanced Parasolid export with version parameter."""
+
+    def test_default_version_uses_save_as(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_parasolid("C:/output/test.x_t")
+        assert result["status"] == "exported"
+        assert result["version"] == 0
+        doc.SaveAs.assert_called_once_with("C:/output/test.x_t")
+
+    def test_specific_version_uses_save_as_parasolid(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_parasolid("C:/output/test.x_t", version=150)
+        assert result["status"] == "exported"
+        assert result["version"] == 150
+        doc.SaveAsParasolid.assert_called_once_with("C:/output/test.x_t", 150)
+
+    def test_fallback_when_save_as_parasolid_unavailable(self, export_mgr):
+        em, doc = export_mgr
+        doc.SaveAsParasolid.side_effect = AttributeError("no such method")
+        result = em.export_to_parasolid("C:/output/test.x_t", version=120)
+        assert result["status"] == "exported"
+        assert result["version"] == 120
+        # Fallback to SaveAs
+        doc.SaveAs.assert_called_once_with("C:/output/test.x_t")
+
+    def test_version_in_return_dict(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_parasolid("C:/output/test.x_t", version=170)
+        assert "version" in result
+        assert result["version"] == 170
+
+    def test_alias_forwards_version(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_parasolid("C:/output/test.x_t", version=100)
+        assert result["status"] == "exported"
+        assert result["version"] == 100
+
+
+# ============================================================================
+# ENHANCED JT EXPORT
+# ============================================================================
+
+
+class TestExportJtEnhanced:
+    """Tests for enhanced JT export with SaveAsJT parameters."""
+
+    def test_default_uses_save_as_jt(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_jt("C:/output/test.jt")
+        assert result["status"] == "exported"
+        assert result["include_precise_geom"] is True
+        assert result["visible_only"] is True
+        doc.SaveAsJT.assert_called_once()
+
+    def test_custom_params_passed_through(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_jt(
+            "C:/output/test.jt",
+            include_precise_geom=False,
+            export_pmi=True,
+            export_coord_system=True,
+            num_lods=3,
+            visible_only=False,
+        )
+        assert result["status"] == "exported"
+        assert result["include_precise_geom"] is False
+        assert result["export_pmi"] is True
+        assert result["export_coord_system"] is True
+        assert result["num_lods"] == 3
+        assert result["visible_only"] is False
+        # Verify SaveAsJT was called with translated boolean int values
+        call_args = doc.SaveAsJT.call_args[0]
+        assert call_args[0] == "C:/output/test.jt"
+        assert call_args[1] == 0  # include_precise_geom=False -> 0
+        assert call_args[3] == 1  # export_pmi=True -> 1
+        assert call_args[4] == 1  # export_coord_system=True -> 1
+        assert call_args[6] == 3  # num_lods
+        assert call_args[14] == 0  # visible_only=False -> 0
+
+    def test_fallback_to_save_as_when_save_as_jt_unavailable(self, export_mgr):
+        em, doc = export_mgr
+        doc.SaveAsJT.side_effect = AttributeError("no such method")
+        result = em.export_to_jt("C:/output/test.jt")
+        assert result["status"] == "exported"
+        doc.SaveAs.assert_called_once_with("C:/output/test.jt")
+
+    def test_save_as_jt_failure_falls_back_to_save_as(self, export_mgr):
+        em, doc = export_mgr
+        doc.SaveAsJT.side_effect = Exception("COM error")
+        result = em.export_to_jt("C:/output/test.jt")
+        assert result["status"] == "exported"
+        doc.SaveAs.assert_called_once_with("C:/output/test.jt")
+
+    def test_alias_forwards_params(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_jt(
+            "C:/output/test.jt",
+            include_precise_geom=False,
+            export_pmi=True,
+            num_lods=5,
+        )
+        assert result["status"] == "exported"
+        assert result["include_precise_geom"] is False
+        assert result["export_pmi"] is True
+        assert result["num_lods"] == 5

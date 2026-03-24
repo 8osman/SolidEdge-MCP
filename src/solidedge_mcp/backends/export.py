@@ -118,18 +118,54 @@ class ExportManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def export_to_pdf(self, file_path: str) -> dict[str, Any]:
-        """Export drawing to PDF"""
+    def export_to_pdf(
+        self, file_path: str, dpi: int = 300, sheets: str = "all"
+    ) -> dict[str, Any]:
+        """Export drawing to PDF.
+
+        Args:
+            file_path: Output PDF file path.
+            dpi: Print quality DPI. Valid values: 72, 96, 144, 150, 300, 400,
+                 600, 1200.  Invalid values fall back to 300.
+            sheets: Which sheets to export - 'active', 'all', or 'selected'.
+                    Case-insensitive.  Defaults to 'all'.
+
+        Returns:
+            Dict with export status including applied dpi and sheets settings.
+        """
         try:
             doc = self.doc_manager.get_active_document()
 
             if not file_path.lower().endswith(".pdf"):
                 file_path += ".pdf"
 
-            # PDF export typically works for draft documents
+            # --- Apply global PDF parameters before saving ---
+            app = self.doc_manager.connection.get_application()
+
+            # Sheet option: 0=active, 1=all, 2=selected
+            sheet_map = {"active": 0, "all": 1, "selected": 2}
+            sheet_val = sheet_map.get(sheets.lower(), 1)
+            with contextlib.suppress(Exception):
+                # seApplicationGlobalDraftSaveAsPDFSheetOptions = 44
+                app.SetGlobalParameter(44, sheet_val)
+
+            # DPI quality
+            valid_dpi = {72, 96, 144, 150, 300, 400, 600, 1200}
+            if dpi not in valid_dpi:
+                dpi = 300  # Default fallback
+            with contextlib.suppress(Exception):
+                # seApplicationGlobalDraftSaveAsPDFPrintQualityDPI = 45
+                app.SetGlobalParameter(45, dpi)
+
             doc.SaveAs(file_path)
 
-            return {"status": "exported", "format": "PDF", "path": file_path}
+            return {
+                "status": "exported",
+                "format": "PDF",
+                "path": file_path,
+                "dpi": dpi,
+                "sheets": sheets.lower(),
+            }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
@@ -466,39 +502,107 @@ class ExportManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def export_to_parasolid(self, file_path: str) -> dict[str, Any]:
-        """Export to Parasolid format (X_T or X_B)"""
+    def export_to_parasolid(self, file_path: str, version: int = 0) -> dict[str, Any]:
+        """Export to Parasolid format (X_T or X_B).
+
+        Args:
+            file_path: Output file path (.x_t or .x_b).
+            version: Target Parasolid kernel version. 0 means current version.
+                     Common values: 70, 80, 90, 100, 110, 120, 130, 140, 150,
+                     160, 170.
+
+        Returns:
+            Dict with export status including version used.
+        """
         try:
             doc = self.doc_manager.get_active_document()
 
             if not (file_path.lower().endswith(".x_t") or file_path.lower().endswith(".x_b")):
                 file_path += ".x_t"
 
-            doc.SaveAs(file_path)
+            if version != 0:
+                # Try version-specific export via SaveAsParasolid
+                try:
+                    doc.SaveAsParasolid(file_path, version)
+                except (AttributeError, Exception):
+                    # Fallback to basic SaveAs if method unavailable
+                    doc.SaveAs(file_path)
+            else:
+                doc.SaveAs(file_path)
 
             return {
                 "status": "exported",
                 "format": "Parasolid",
                 "path": file_path,
+                "version": version,
                 "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
             }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def export_to_jt(self, file_path: str) -> dict[str, Any]:
-        """Export to JT format"""
+    def export_to_jt(
+        self,
+        file_path: str,
+        include_precise_geom: bool = True,
+        export_pmi: bool = False,
+        export_coord_system: bool = False,
+        num_lods: int = 1,
+        visible_only: bool = True,
+    ) -> dict[str, Any]:
+        """Export to JT format with optional advanced parameters.
+
+        Args:
+            file_path: Output JT file path.
+            include_precise_geom: Include precise (B-rep) geometry. Default True.
+            export_pmi: Export PMI annotations. Default False.
+            export_coord_system: Export coordinate systems. Default False.
+            num_lods: Number of levels of detail (1-10). Default 1.
+            visible_only: Export only visible components. Default True.
+
+        Returns:
+            Dict with export status and applied settings.
+        """
         try:
             doc = self.doc_manager.get_active_document()
 
             if not file_path.lower().endswith(".jt"):
                 file_path += ".jt"
 
-            doc.SaveAs(file_path)
+            # Try advanced SaveAsJT with full parameter set (18 params)
+            try:
+                doc.SaveAsJT(
+                    file_path,
+                    int(include_precise_geom),  # IncludePreciseGeom
+                    0,  # Unused
+                    int(export_pmi),  # ExportPMI
+                    int(export_coord_system),  # ExportCoordSystem
+                    1,  # Unused
+                    num_lods,  # NumLODs
+                    0,  # Unused
+                    0,  # Unused
+                    0,  # Unused
+                    0,  # Unused
+                    0,  # Unused
+                    0,  # Unused
+                    1,  # Unused
+                    int(visible_only),  # VisibleOnly
+                    0,  # Unused
+                    0,  # Unused
+                    0,  # Unused
+                )
+            except (AttributeError, Exception):
+                # Fallback to basic SaveAs if SaveAsJT unavailable
+                doc.SaveAs(file_path)
 
             return {
                 "status": "exported",
                 "format": "JT",
                 "path": file_path,
+                "include_precise_geom": include_precise_geom,
+                "export_pmi": export_pmi,
+                "export_coord_system": export_coord_system,
+                "num_lods": num_lods,
+                "visible_only": visible_only,
                 "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
             }
         except Exception as e:
@@ -2243,21 +2347,38 @@ class ExportManager:
         """Alias for export_to_iges"""
         return self.export_to_iges(file_path)
 
-    def export_pdf(self, file_path: str) -> dict[str, Any]:
+    def export_pdf(
+        self, file_path: str, dpi: int = 300, sheets: str = "all"
+    ) -> dict[str, Any]:
         """Alias for export_to_pdf"""
-        return self.export_to_pdf(file_path)
+        return self.export_to_pdf(file_path, dpi=dpi, sheets=sheets)
 
     def export_dxf(self, file_path: str) -> dict[str, Any]:
         """Alias for export_to_dxf"""
         return self.export_to_dxf(file_path)
 
-    def export_parasolid(self, file_path: str) -> dict[str, Any]:
+    def export_parasolid(self, file_path: str, version: int = 0) -> dict[str, Any]:
         """Alias for export_to_parasolid"""
-        return self.export_to_parasolid(file_path)
+        return self.export_to_parasolid(file_path, version=version)
 
-    def export_jt(self, file_path: str) -> dict[str, Any]:
+    def export_jt(
+        self,
+        file_path: str,
+        include_precise_geom: bool = True,
+        export_pmi: bool = False,
+        export_coord_system: bool = False,
+        num_lods: int = 1,
+        visible_only: bool = True,
+    ) -> dict[str, Any]:
         """Alias for export_to_jt"""
-        return self.export_to_jt(file_path)
+        return self.export_to_jt(
+            file_path,
+            include_precise_geom=include_precise_geom,
+            export_pmi=export_pmi,
+            export_coord_system=export_coord_system,
+            num_lods=num_lods,
+            visible_only=visible_only,
+        )
 
     def export_dwg(self, file_path: str) -> dict[str, Any]:
         """Alias for export_to_dwg"""

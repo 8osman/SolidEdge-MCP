@@ -20,9 +20,17 @@ def export_iges(file_path: str) -> dict:
     return export_manager.export_iges(file_path)
 
 
-def export_pdf(file_path: str) -> dict:
-    """Export the active document to PDF format."""
-    return export_manager.export_pdf(file_path)
+def export_pdf(file_path: str, dpi: int = 300, sheets: str = "all") -> dict:
+    """Export the active document to PDF format.
+
+    Args:
+        file_path: Output PDF file path.
+        dpi: Print quality DPI. Valid: 72, 96, 144, 150, 300, 400, 600, 1200.
+             Defaults to 300.
+        sheets: Which sheets to export - 'active', 'all', or 'selected'.
+                Case-insensitive. Defaults to 'all'.
+    """
+    return export_manager.export_pdf(file_path, dpi=dpi, sheets=sheets)
 
 
 def export_dxf(file_path: str) -> dict:
@@ -30,14 +38,43 @@ def export_dxf(file_path: str) -> dict:
     return export_manager.export_dxf(file_path)
 
 
-def export_parasolid(file_path: str) -> dict:
-    """Export the active document to Parasolid format (.x_t)."""
-    return export_manager.export_parasolid(file_path)
+def export_parasolid(file_path: str, version: int = 0) -> dict:
+    """Export the active document to Parasolid format (.x_t).
+
+    Args:
+        file_path: Output file path (.x_t or .x_b).
+        version: Target Parasolid kernel version. 0 = current version.
+                 Common values: 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170.
+    """
+    return export_manager.export_parasolid(file_path, version=version)
 
 
-def export_jt(file_path: str) -> dict:
-    """Export the active document to JT format."""
-    return export_manager.export_jt(file_path)
+def export_jt(
+    file_path: str,
+    include_precise_geom: bool = True,
+    export_pmi: bool = False,
+    export_coord_system: bool = False,
+    num_lods: int = 1,
+    visible_only: bool = True,
+) -> dict:
+    """Export the active document to JT format.
+
+    Args:
+        file_path: Output JT file path.
+        include_precise_geom: Include precise (B-rep) geometry. Default True.
+        export_pmi: Export PMI annotations. Default False.
+        export_coord_system: Export coordinate systems. Default False.
+        num_lods: Number of levels of detail (1-10). Default 1.
+        visible_only: Export only visible components. Default True.
+    """
+    return export_manager.export_jt(
+        file_path,
+        include_precise_geom=include_precise_geom,
+        export_pmi=export_pmi,
+        export_coord_system=export_coord_system,
+        num_lods=num_lods,
+        visible_only=visible_only,
+    )
 
 
 def export_flat_dxf(file_path: str) -> dict:
