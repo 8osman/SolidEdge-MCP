@@ -9,7 +9,22 @@ import os
 import traceback
 from typing import Any
 
+import win32com.client.dynamic as dyn
+
 from .constants import DrawingViewOrientationConstants, FoldTypeConstants, RenderModeConstants
+
+# Module-level mapping from orientation name to DrawingViewOrientationConstants value.
+# Used by create_drawing, add_assembly_drawing_view, and related methods.
+VIEW_ORIENT_MAP = {
+    "Front": DrawingViewOrientationConstants.Front,
+    "Back": DrawingViewOrientationConstants.Back,
+    "Top": DrawingViewOrientationConstants.Top,
+    "Bottom": DrawingViewOrientationConstants.Bottom,
+    "Right": DrawingViewOrientationConstants.Right,
+    "Left": DrawingViewOrientationConstants.Left,
+    "Isometric": DrawingViewOrientationConstants.Isometric,
+    "Iso": DrawingViewOrientationConstants.Isometric,
+}
 
 
 class ExportManager:
@@ -150,8 +165,6 @@ class ExportManager:
             Dict with status and drawing info
         """
         try:
-            import win32com.client.dynamic as dyn
-
             source_doc = self.doc_manager.get_active_document()
             app = self.doc_manager.connection.get_application()
 
@@ -169,17 +182,6 @@ class ExportManager:
 
             if views is None:
                 views = ["Front", "Top", "Right", "Isometric"]
-
-            view_orient_map = {
-                "Front": DrawingViewOrientationConstants.Front,
-                "Back": DrawingViewOrientationConstants.Back,
-                "Top": DrawingViewOrientationConstants.Top,
-                "Bottom": DrawingViewOrientationConstants.Bottom,
-                "Right": DrawingViewOrientationConstants.Right,
-                "Left": DrawingViewOrientationConstants.Left,
-                "Isometric": DrawingViewOrientationConstants.Isometric,
-                "Iso": DrawingViewOrientationConstants.Isometric,
-            }
 
             # Create a new draft document
             if template and os.path.exists(template):
@@ -208,7 +210,7 @@ class ExportManager:
 
             views_added = []
             for i, view_name in enumerate(views[:4]):
-                orient = view_orient_map.get(view_name)
+                orient = VIEW_ORIENT_MAP.get(view_name)
                 if orient is None:
                     continue
 
@@ -289,8 +291,6 @@ class ExportManager:
             Dict with status and view info
         """
         try:
-            import win32com.client.dynamic as dyn
-
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Sheets"):
@@ -304,21 +304,9 @@ class ExportManager:
 
             model_link = doc.ModelLinks.Item(1)
 
-            # View orientation constants
-            view_orient_map = {
-                "Front": 5,
-                "Back": 8,
-                "Top": 6,
-                "Bottom": 9,
-                "Right": 7,
-                "Left": 10,
-                "Isometric": 12,
-                "Iso": 12,
-            }
-
-            orient = view_orient_map.get(orientation)
+            orient = VIEW_ORIENT_MAP.get(orientation)
             if orient is None:
-                valid = ", ".join(view_orient_map.keys())
+                valid = ", ".join(VIEW_ORIENT_MAP.keys())
                 return {"error": f"Invalid orientation: {orientation}. Valid: {valid}"}
 
             sheet = doc.ActiveSheet
@@ -905,12 +893,10 @@ class ExportManager:
         if not hasattr(doc, "Sheets"):
             raise Exception("Active document is not a draft document")
         sheet = doc.ActiveSheet
-        import win32com.client.dynamic
-
         dvs = sheet.DrawingViews
         # Force late binding to avoid Part type library mismatch
         with contextlib.suppress(Exception):
-            dvs = win32com.client.dynamic.Dispatch(dvs._oleobj_)
+            dvs = dyn.Dispatch(dvs._oleobj_)
         return dvs
 
     def get_drawing_view_count(self) -> dict[str, Any]:
@@ -2348,8 +2334,6 @@ class ExportManager:
             Dict with status and view info
         """
         try:
-            import win32com.client.dynamic as dyn
-
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Sheets"):
@@ -2362,20 +2346,9 @@ class ExportManager:
 
             model_link = doc.ModelLinks.Item(1)
 
-            view_orient_map = {
-                "Front": 5,
-                "Back": 8,
-                "Top": 6,
-                "Bottom": 9,
-                "Right": 7,
-                "Left": 10,
-                "Isometric": 12,
-                "Iso": 12,
-            }
-
-            orient = view_orient_map.get(orientation)
+            orient = VIEW_ORIENT_MAP.get(orientation)
             if orient is None:
-                valid = ", ".join(view_orient_map.keys())
+                valid = ", ".join(VIEW_ORIENT_MAP.keys())
                 return {"error": f"Invalid orientation: {orientation}. Valid: {valid}"}
 
             sheet = doc.ActiveSheet
@@ -2445,8 +2418,6 @@ class ExportManager:
             Dict with status and view info
         """
         try:
-            import win32com.client.dynamic as dyn
-
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Sheets"):
@@ -2459,20 +2430,9 @@ class ExportManager:
 
             model_link = doc.ModelLinks.Item(1)
 
-            view_orient_map = {
-                "Front": 5,
-                "Back": 8,
-                "Top": 6,
-                "Bottom": 9,
-                "Right": 7,
-                "Left": 10,
-                "Isometric": 12,
-                "Iso": 12,
-            }
-
-            orient = view_orient_map.get(orientation)
+            orient = VIEW_ORIENT_MAP.get(orientation)
             if orient is None:
-                valid = ", ".join(view_orient_map.keys())
+                valid = ", ".join(VIEW_ORIENT_MAP.keys())
                 return {"error": f"Invalid orientation: {orientation}. Valid: {valid}"}
 
             sheet = doc.ActiveSheet

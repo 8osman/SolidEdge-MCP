@@ -199,7 +199,7 @@ def set_variable(name: str, value: float) -> dict:
     return query_manager.set_variable(name, value)
 
 
-def add_variable(name: str, formula: str, units_type: str = None) -> dict:
+def add_variable(name: str, formula: str, units_type: str | None = None) -> dict:
     """Add a new user variable."""
     return query_manager.add_variable(name, formula, units_type)
 
@@ -234,7 +234,7 @@ def copy_variable_to_clipboard(name: str) -> dict:
     return query_manager.copy_variable_to_clipboard(name)
 
 
-def add_variable_from_clipboard(name: str, units_type: str = None) -> dict:
+def add_variable_from_clipboard(name: str, units_type: str | None = None) -> dict:
     """Add a variable from the clipboard (previously copied with copy_variable_to_clipboard)."""
     return query_manager.add_variable_from_clipboard(name, units_type)
 
@@ -321,12 +321,12 @@ def add_layer(name: str) -> dict:
     return query_manager.add_layer(name)
 
 
-def activate_layer(name_or_index) -> dict:
+def activate_layer(name_or_index: str | int) -> dict:
     """Activate a layer by name (str) or 0-based index (int)."""
     return query_manager.activate_layer(name_or_index)
 
 
-def set_layer_properties(name_or_index, show: bool = None, selectable: bool = None) -> dict:
+def set_layer_properties(name_or_index: str | int, show: bool | None = None, selectable: bool | None = None) -> dict:
     """Set layer visibility and selectability properties."""
     return query_manager.set_layer_properties(name_or_index, show, selectable)
 
@@ -439,7 +439,7 @@ def set_variable_formula(name: str, formula: str) -> dict:
 # === Layer Management ===
 
 
-def delete_layer(name_or_index) -> dict:
+def delete_layer(name_or_index: str | int) -> dict:
     """Delete a layer by name (str) or 0-based index (int)."""
     return query_manager.delete_layer(name_or_index)
 

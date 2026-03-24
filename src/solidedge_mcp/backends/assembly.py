@@ -27,6 +27,23 @@ _FEATURE_NAMES_FILE = Path.home() / ".solidedge_mcp_feature_cache.json"
 class AssemblyManager:
     """Manages assembly operations"""
 
+    # Relation3dTypeConstants from constant.tlb
+    RELATION_TYPE_NAMES: dict[int, str] = {
+        0: "Ground",
+        1: "Axial",
+        2: "Planar",
+        3: "Connect",
+        4: "Angle",
+        5: "Tangent",
+        6: "Cam",
+        7: "Gear",
+        8: "ParallelAxis",
+        9: "Center",
+    }
+
+    # Relation3dOrientationConstants: NotSpecified=0, Align=1, Antialign=2
+    ORIENT_MAP: dict[str, int] = {"Align": 1, "Antialign": 2, "NotSpecified": 0}
+
     def __init__(self, document_manager, sketch_manager=None):
         self.doc_manager = document_manager
         self.sketch_manager = sketch_manager  # Optional; needed for assembly features
@@ -579,20 +596,6 @@ class AssemblyManager:
             relations = doc.Relations3d
             relation_list = []
 
-            # Relation type constants
-            type_names = {
-                0: "Ground",
-                1: "Axial",
-                2: "Planar",
-                3: "Connect",
-                4: "Angle",
-                5: "Tangent",
-                6: "Cam",
-                7: "Gear",
-                8: "ParallelAxis",
-                9: "Center",
-            }
-
             for i in range(1, relations.Count + 1):
                 try:
                     rel = relations.Item(i)
@@ -600,7 +603,7 @@ class AssemblyManager:
 
                     try:
                         rel_info["type"] = rel.Type
-                        rel_info["type_name"] = type_names.get(rel.Type, f"Unknown({rel.Type})")
+                        rel_info["type_name"] = self.RELATION_TYPE_NAMES.get(rel.Type, f"Unknown({rel.Type})")
                     except Exception:
                         pass
 
@@ -1283,6 +1286,10 @@ class AssemblyManager:
             Dict with status
         """
         try:
+            for name, val in [("red", red), ("green", green), ("blue", blue)]:
+                if not (0 <= val <= 255):
+                    return {"error": f"{name} must be 0-255, got {val}"}
+
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Occurrences"):
@@ -1672,24 +1679,11 @@ class AssemblyManager:
 
             rel = relations.Item(relation_index + 1)
 
-            type_names = {
-                0: "Ground",
-                1: "Axial",
-                2: "Planar",
-                3: "Connect",
-                4: "Angle",
-                5: "Tangent",
-                6: "Cam",
-                7: "Gear",
-                8: "ParallelAxis",
-                9: "Center",
-            }
-
             info = {"relation_index": relation_index}
 
             with contextlib.suppress(Exception):
                 info["type"] = rel.Type
-                info["type_name"] = type_names.get(rel.Type, f"Unknown({rel.Type})")
+                info["type_name"] = self.RELATION_TYPE_NAMES.get(rel.Type, f"Unknown({rel.Type})")
             with contextlib.suppress(Exception):
                 info["status"] = rel.Status
             with contextlib.suppress(Exception):
@@ -1807,8 +1801,7 @@ class AssemblyManager:
             if err:
                 return err
 
-            orient_map = {"Align": 1, "Antialign": 2, "NotSpecified": 0}
-            orient_val = orient_map.get(orientation, 0)
+            orient_val = self.ORIENT_MAP.get(orientation, 0)
 
             relations = doc.Relations3d
             _feature = relations.AddPlanar(occ1, occ2, offset, orient_val)
@@ -1851,8 +1844,7 @@ class AssemblyManager:
             if err:
                 return err
 
-            orient_map = {"Align": 1, "Antialign": 2, "NotSpecified": 0}
-            orient_val = orient_map.get(orientation, 0)
+            orient_val = self.ORIENT_MAP.get(orientation, 0)
 
             relations = doc.Relations3d
             _feature = relations.AddAxial(occ1, occ2, orient_val)

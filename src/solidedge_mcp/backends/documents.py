@@ -11,6 +11,10 @@ from typing import Any
 
 from .constants import DocumentTypeConstants
 
+# Flag for Documents.Open() to suppress the UI window (background opening).
+# Not part of the published Solid Edge type library enums.
+SE_OPEN_BACKGROUND = 0x8
+
 
 class DocumentManager:
     """Manages Solid Edge documents"""
@@ -42,6 +46,7 @@ class DocumentManager:
                 doc = app.Documents.Add("SolidEdge.PartDocument")
 
             self.active_document = doc
+            self._notify_doc_change()
 
             return {
                 "status": "created",
@@ -63,6 +68,7 @@ class DocumentManager:
                 doc = app.Documents.Add("SolidEdge.AssemblyDocument")
 
             self.active_document = doc
+            self._notify_doc_change()
 
             return {
                 "status": "created",
@@ -84,6 +90,7 @@ class DocumentManager:
                 doc = app.Documents.Add("SolidEdge.SheetMetalDocument")
 
             self.active_document = doc
+            self._notify_doc_change()
 
             return {
                 "status": "created",
@@ -105,6 +112,7 @@ class DocumentManager:
                 doc = app.Documents.Add("SolidEdge.DraftDocument")
 
             self.active_document = doc
+            self._notify_doc_change()
 
             return {
                 "status": "created",
@@ -341,6 +349,7 @@ class DocumentManager:
                 doc = app.Documents.Add("SolidEdge.WeldmentDocument")
 
             self.active_document = doc
+            self._notify_doc_change()
 
             return {
                 "status": "created",
@@ -411,7 +420,7 @@ class DocumentManager:
                 return {"error": f"File not found: {file_path}"}
 
             app = self.connection.get_application()
-            doc = app.Documents.Open(file_path, 0x8)
+            doc = app.Documents.Open(file_path, SE_OPEN_BACKGROUND)
             self.active_document = doc
 
             return {

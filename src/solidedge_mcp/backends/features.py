@@ -5,6 +5,7 @@ Handles creating 3D features like extrusions, revolves, holes, fillets, etc.
 """
 
 import contextlib
+import math
 import traceback
 from typing import Any
 
@@ -262,7 +263,6 @@ class FeatureManager:
 
             models = doc.Models
 
-            import math
 
             angle_rad = math.radians(angle)
 
@@ -1296,7 +1296,6 @@ class FeatureManager:
 
             models = doc.Models
 
-            import math
 
             angle_rad = math.radians(angle)
 
@@ -1347,7 +1346,6 @@ class FeatureManager:
 
             models = doc.Models
 
-            import math
 
             angle_rad = math.radians(angle)
 
@@ -2100,7 +2098,6 @@ class FeatureManager:
 
             models = doc.Models
 
-            import math
 
             angle_rad = math.radians(angle)
 
@@ -2139,7 +2136,6 @@ class FeatureManager:
 
             models = doc.Models
 
-            import math
 
             angle_rad = math.radians(angle)
 
@@ -2514,7 +2510,6 @@ class FeatureManager:
 
             model = models.Item(1)
 
-            import math
 
             angle_rad = math.radians(angle)
 
@@ -3595,7 +3590,6 @@ class FeatureManager:
             Dict with status and flange info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4269,7 +4263,6 @@ class FeatureManager:
             Dict with status and chamfer info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4332,7 +4325,6 @@ class FeatureManager:
             Dict with status and face rotate info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4395,7 +4387,6 @@ class FeatureManager:
             Dict with status and face rotate info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4472,7 +4463,6 @@ class FeatureManager:
             Dict with status and draft info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4919,7 +4909,6 @@ class FeatureManager:
             Dict with status and new plane index
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             ref_planes = doc.RefPlanes
@@ -5283,7 +5272,6 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -5753,7 +5741,6 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -6111,7 +6098,6 @@ class FeatureManager:
             Dict with status and new plane index
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             ref_planes = doc.RefPlanes
@@ -6518,7 +6504,6 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -6789,7 +6774,6 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -7093,7 +7077,6 @@ class FeatureManager:
             Dict with status and revolve info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -7275,7 +7258,6 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -9640,7 +9622,6 @@ class FeatureManager:
             Dict with status and bend info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -10219,7 +10200,6 @@ class FeatureManager:
             Dict with status and pattern info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -11389,7 +11369,6 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11453,7 +11432,6 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11516,7 +11494,6 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11582,7 +11559,6 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11652,7 +11628,6 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -12019,7 +11994,6 @@ class FeatureManager:
             Dict with status and bend info
         """
         try:
-            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()

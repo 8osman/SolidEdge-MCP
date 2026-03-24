@@ -33,7 +33,6 @@ class SolidEdgeConnection:
                 try:
                     # Try to connect to existing instance
                     self.application = win32com.client.GetActiveObject("SolidEdge.Application")
-                    print("Connected to existing Solid Edge instance")
                 except Exception:
                     if start_if_needed:
                         # Start new instance with early binding if possible
@@ -46,7 +45,6 @@ class SolidEdgeConnection:
                             self.application = win32com.client.Dispatch("SolidEdge.Application")
 
                         self.application.Visible = True
-                        print("Started new Solid Edge instance")
                     else:
                         raise Exception(
                             "No Solid Edge instance found and start_if_needed=False"

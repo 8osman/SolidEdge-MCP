@@ -51,10 +51,10 @@ def start_command(command_id: int) -> dict:
 
 
 def set_performance_mode(
-    delay_compute: bool = None,
-    screen_updating: bool = None,
-    interactive: bool = None,
-    display_alerts: bool = None,
+    delay_compute: bool | None = None,
+    screen_updating: bool | None = None,
+    interactive: bool | None = None,
+    display_alerts: bool | None = None,
 ) -> dict:
     """Set application performance flags for batch operations."""
     return connection.set_performance_mode(

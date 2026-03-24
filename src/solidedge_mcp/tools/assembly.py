@@ -804,8 +804,9 @@ def register(mcp):
     mcp.tool()(assembly_create_hole)
     mcp.tool()(assembly_create_revolved_cutout)
     mcp.tool()(assembly_create_revolved_protrusion)
-    mcp.tool()(assembly_create_mirror)
-    mcp.tool()(assembly_create_pattern_rectangular)
-    mcp.tool()(assembly_create_pattern_circular)
+    # NOT SUPPORTED via COM automation (E_ACCESSDENIED); kept as functions for future use
+    # mcp.tool()(assembly_create_mirror)
+    # mcp.tool()(assembly_create_pattern_rectangular)
+    # mcp.tool()(assembly_create_pattern_circular)
     mcp.tool()(assembly_create_hole_pattern)
     mcp.tool()(assembly_list_features)

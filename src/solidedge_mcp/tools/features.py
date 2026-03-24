@@ -185,21 +185,21 @@ def create_helix_sync(pitch: float, height: float, revolutions: float | None = N
 
 
 def create_helix_thin_wall(
-    pitch: float, height: float, wall_thickness: float, revolutions: float = None
+    pitch: float, height: float, wall_thickness: float, revolutions: float | None = None
 ) -> dict:
     """Create a thin-walled helix feature."""
     return feature_manager.create_helix_thin_wall(pitch, height, wall_thickness, revolutions)
 
 
 def create_helix_sync_thin_wall(
-    pitch: float, height: float, wall_thickness: float, revolutions: float = None
+    pitch: float, height: float, wall_thickness: float, revolutions: float | None = None
 ) -> dict:
     """Create a synchronous thin-walled helix feature."""
     return feature_manager.create_helix_sync_thin_wall(pitch, height, wall_thickness, revolutions)
 
 
 def create_helix_cutout(
-    pitch: float, height: float, revolutions: float = None, direction: str = "Right"
+    pitch: float, height: float, revolutions: float | None = None, direction: str = "Right"
 ) -> dict:
     """Create a helical cutout."""
     return feature_manager.create_helix_cutout(pitch, height, revolutions, direction)
@@ -356,8 +356,7 @@ def create_hole(
     y: float,
     diameter: float,
     depth: float = 0.0,
-    hole_type: str = "Simple",
-    plane_index: int = 1,
+    # hole_type and plane_index are not yet supported by the backend
     direction: str = "Normal",
 ) -> dict:
     """Create a hole at coordinates (meters)."""
@@ -504,8 +503,8 @@ def create_flange(
     edge_index: int,
     flange_length: float,
     side: str = "Right",
-    inside_radius: float = None,
-    bend_angle: float = None,
+    inside_radius: float | None = None,
+    bend_angle: float | None = None,
 ) -> dict:
     """Create a flange on an edge."""
     return feature_manager.create_flange(
@@ -989,7 +988,7 @@ def create_helix_from_to_thin_wall(
 
 
 def create_helix_cutout_sync(
-    pitch: float, height: float, revolutions: float = None, direction: str = "Right"
+    pitch: float, height: float, revolutions: float | None = None, direction: str = "Right"
 ) -> dict:
     """Create a synchronous helical cutout."""
     return feature_manager.create_helix_cutout_sync(pitch, height, revolutions, direction)
@@ -1650,7 +1649,7 @@ def recognize_and_create_patterns(tolerance: float = 0.001) -> dict:
 
 def create_loft_with_guide_curves(
     guide_edge_indices: list[int],
-    profile_indices: list[int] = None,
+    profile_indices: list[int] | None = None,
 ) -> dict:
     """
     Create a loft feature guided by curve edges.

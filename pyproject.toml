@@ -10,10 +10,12 @@ dependencies = [
     "pywin32>=306",
 ]
 
+[project.urls]
+Repository = "https://github.com/jbucklew/SolidEdge-MCP"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
-    "pytest-asyncio>=0.24",
     "ruff>=0.9",
     "mypy>=1.14",
 ]
@@ -31,7 +33,10 @@ ignore = ["TC001", "TC002", "TC003"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-asyncio_mode = "auto"
+markers = [
+    "integration: requires running Solid Edge instance",
+]
+addopts = "-m 'not integration'"
 
 [tool.mypy]
 python_version = "3.11"

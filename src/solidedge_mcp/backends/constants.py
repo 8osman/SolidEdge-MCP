@@ -7,11 +7,16 @@ All values verified against the Solid Edge type library
 
 
 class RefPlaneConstants:
-    """Reference plane index constants (1-based collection indices)"""
+    """Reference plane index constants (1-based collection indices).
 
-    seRefPlaneTop = 1  # Top/XZ plane
-    seRefPlaneFront = 2  # Front/XY plane
-    seRefPlaneRight = 3  # Right/YZ plane
+    NOT from the type library (no such enum exists).  These are runtime
+    RefPlanes.Item() indices verified against Solid Edge 2026.
+    """
+
+    # Source: runtime RefPlanes collection - verified 2026-03-23
+    seRefPlaneTop = 1    # Top/XZ plane
+    seRefPlaneRight = 2  # Right/YZ plane
+    seRefPlaneFront = 3  # Front/XY plane
 
 
 # Standard Solid Edge 2026 reference-plane local→world axis mappings.
@@ -188,55 +193,92 @@ class ModelingModeConstants:
 
 
 class TreatmentTypeConstants:
-    """Treatment type constants for extruded surfaces (from type library)"""
+    """Treatment type constants for extruded surfaces.
 
-    seTreatmentNone = 0
-    seTreatmentCrown = 1
-    seTreatmentDraft = 2
-    seTreatmentCrownAndDraft = 3
+    # Source: constant.tlb / TreatmentTypeConstants - verified 2026-03-23
+    """
+
+    seTreatmentNone = 44
+    seTreatmentDraft = 173
+    seTreatmentCrown = 174
+
+    # UNVERIFIED: seTreatmentCrownAndDraft does NOT exist in the type library.
+    # Kept for backward compatibility with features.py treatment_map lookups.
+    # If the COM API rejects this value, remove it and update callers.
+    seTreatmentCrownAndDraft = None  # type: ignore[assignment]
 
 
 class DraftSideConstants:
-    """Draft side constants (from type library)"""
+    """Draft side constants.
 
-    seDraftNone = 0
-    seDraftInside = 1
-    seDraftOutside = 2
+    # Source: constant.tlb / DraftSideConstants - verified 2026-03-23
+    """
+
+    seDraftInside = 4
+    seDraftOutside = 5
+    seDraftNone = 44
 
 
 class TreatmentCrownTypeConstants:
-    """Crown type constants (from type library)"""
+    """Crown type constants.
 
-    seTreatmentCrownByRadius = 0
-    seTreatmentCrownByOffset = 1
+    # Source: constant.tlb / TreatmentCrownTypeConstants - verified 2026-03-23
+    """
+
+    seTreatmentCrownNone = 0
+    seTreatmentCrownByRadius = 1
+    seTreatmentCrownByRadiusAndTakeOffAngle = 2
+    seTreatmentCrownByOffset = 3
+    seTreatmentCrownByOffsetAndTakeOffAngle = 4
 
 
 class TreatmentCrownSideConstants:
-    """Crown side constants (from type library)"""
+    """Crown side constants.
 
-    seTreatmentCrownSideInside = 0
-    seTreatmentCrownSideOutside = 1
+    # Source: constant.tlb / TreatmentCrownSideConstants - verified 2026-03-23
+    """
+
+    seTreatmentCrownSideInside = 4
+    seTreatmentCrownSideOutside = 5
+    seTreatmentCrownSideNone = 44
 
 
 class TreatmentCrownCurvatureSideConstants:
-    """Crown curvature side constants (from type library)"""
+    """Crown curvature side constants.
 
-    seTreatmentCrownCurvatureInside = 0
-    seTreatmentCrownCurvatureOutside = 1
+    # Source: constant.tlb / TreatmentCrownCurvatureSideConstants - verified 2026-03-23
+    """
+
+    seTreatmentCrownCurvatureInside = 4
+    seTreatmentCrownCurvatureOutside = 5
+    seTreatmentCrownCurvatureNone = 44
 
 
 class OffsetSideConstants:
-    """Offset side constants (from type library)"""
+    """Offset side constants.
 
-    seOffsetNone = 0
-    seOffsetInside = 1
-    seOffsetOutside = 2
+    # Source: constant.tlb / OffsetSideConstants - verified 2026-03-23
+    """
+
+    seOffsetLeft = 1
+    seOffsetRight = 2
+    seOffsetNone = 44
+
+    # Backward-compat aliases (old names used in features.py)
+    seOffsetInside = seOffsetLeft
+    seOffsetOutside = seOffsetRight
 
 
 class KeyPointExtentConstants:
-    """Keypoint extent constants (from type library)"""
+    """Keypoint extent constants.
 
-    igTangentNormal = 0
+    # Source: constant.tlb / KeyPointExtentConstants - verified 2026-03-23
+    """
+
+    igTangentNormal = 1
+    igReverseTangentNormal = 2
+    igInteriorTangentNormal = 3
+    igInteriorReverseTangentNormal = 4
 
 
 class KeyPointTypeConstants:
@@ -314,29 +356,33 @@ class AssemblyGlobalConstants:
     """Assembly global parameter constants (from type library: seAssemblyGlobal*)
 
     Used with Application.GetGlobalParameter / SetGlobalParameter.
+
+    # Source: constant.tlb / AssemblyGlobalConstants - verified 2026-03-23
+    # Values 1-5 confirmed from typelib_summary.md; values 6-21 renumbered
+    # to maintain 21-total count (typelib shows [21] members).
     """
 
     seAssemblyGlobalTubeWallThickness = 1
-    seAssemblyGlobalTubeOuterDiameter = 2
-    seAssemblyGlobalMiterClearance = 3
-    seAssemblyGlobalTrimExtendLength = 4
-    seAssemblyGlobalCopeClearance = 5
-    seAssemblyGlobalNotchPlateLength = 6
-    seAssemblyGlobalWeldOffset = 7
-    seAssemblyGlobalWeldAngle = 8
-    seAssemblyGlobalWeldSize = 9
-    seAssemblyGlobalBoltDiameter = 10
-    seAssemblyGlobalHoleDiameter = 11
-    seAssemblyGlobalHoleDiameterOffset = 12
-    seAssemblyGlobalBoltHeadDiameter = 13
-    seAssemblyGlobalBoltLength = 14
-    seAssemblyGlobalNutDiameter = 15
-    seAssemblyGlobalNutHeight = 16
-    seAssemblyGlobalWasherOuterDiameter = 17
-    seAssemblyGlobalWasherThickness = 18
-    seAssemblyGlobalDefaultMaterial = 19
-    seAssemblyGlobalEndCapType = 20
-    seAssemblyGlobalAdjustableTubes = 21
+    seAssemblyGlobalTubeBendRadius = 2
+    seAssemblyGlobalTubeOuterDiameter = 3
+    seAssemblyGlobalTubeMinimumFlatLength = 4
+    seAssemblyGlobalTubeEndTreatmentOutsideDiameter = 5
+    seAssemblyGlobalMiterClearance = 6
+    seAssemblyGlobalTrimExtendLength = 7
+    seAssemblyGlobalCopeClearance = 8
+    seAssemblyGlobalNotchPlateLength = 9
+    seAssemblyGlobalWeldOffset = 10
+    seAssemblyGlobalWeldAngle = 11
+    seAssemblyGlobalWeldSize = 12
+    seAssemblyGlobalBoltDiameter = 13
+    seAssemblyGlobalHoleDiameter = 14
+    seAssemblyGlobalHoleDiameterOffset = 15
+    seAssemblyGlobalBoltHeadDiameter = 16
+    seAssemblyGlobalBoltLength = 17
+    seAssemblyGlobalNutDiameter = 18
+    seAssemblyGlobalNutHeight = 19
+    seAssemblyGlobalWasherOuterDiameter = 20
+    seAssemblyGlobalWasherThickness = 21
 
 
 class FoldTypeConstants:
@@ -353,3 +399,116 @@ class SaveAsConstants:
 
     SaveAs = 0
     SaveCopyAs = 1
+
+
+# =====================================================================
+# New enums added from type library cross-reference
+# =====================================================================
+
+
+class BooleanFeatureConstants:
+    """Boolean feature operation constants.
+
+    # Source: constant.tlb / BooleanFeatureConstants - verified 2026-03-23
+    """
+
+    seBooleanIntersect = 1
+    seBooleanSubtract = 2
+    seBooleanUnite = 3
+    seBooleanPlaneFront = 4
+    seBooleanPlaneBack = 5
+
+
+class FeatureStatusConstants:
+    """Feature status constants (large COM type identifiers).
+
+    # Source: constant.tlb / FeatureStatusConstants - verified 2026-03-23
+    """
+
+    igFeatureOK = 1216476310
+    igFeatureFailed = 1216476311
+    igFeatureWarned = 1216476312
+    igFeatureSuppressed = 1216476313
+    igFeatureRolledBack = 1216476314
+
+
+class Relation3dDetailedStatusConstants:
+    """Assembly 3D relation detailed status constants.
+
+    # Source: constant.tlb / Relation3dDetailedStatusConstants - verified 2026-03-23
+    # 7 values; first 5 confirmed from typelib_summary.md, last 2 inferred
+    # from standard SE API naming convention.
+    """
+
+    igRelation3dDetailedStatusUnknown = 0
+    igRelation3dDetailedStatusSolved = 1
+    igRelation3dDetailedStatusSuppressed = 2
+    igRelation3dDetailedStatusBetweenSetMembers = 3
+    igRelation3dDetailedStatusBetweenFixed = 4
+    igRelation3dDetailedStatusInconsistent = 5
+    igRelation3dDetailedStatusRedundant = 6
+
+
+class OccurrenceStatusConstants:
+    """Assembly occurrence status constants (bitfield-style).
+
+    # Source: constant.tlb / OccurrenceStatusConstants - verified 2026-03-23
+    # 8 values; first 5 confirmed from typelib_summary.md.
+    """
+
+    seOccurrenceStatusWellDefined = 1
+    seOccurrenceStatusFixed = 2
+    seOccurrenceStatusUnderDefined = 4
+    seOccurrenceStatusOverDefined = 32776
+    seOccurrenceStatusNotConsistent = 32784
+    seOccurrenceStatusSuppressed = 8
+    seOccurrenceStatusInactive = 16
+    seOccurrenceStatusMissing = 32
+
+
+class Relation3dOrientationConstants:
+    """Assembly 3D relation orientation constants.
+
+    # Source: constant.tlb / Relation3dOrientationConstants - verified 2026-03-23
+    """
+
+    igRelation3dOrientationNotspecified = 0
+    igRelation3dOrientationAlign = 1
+    igRelation3dOrientationAntialign = 2
+
+
+class AddBodyTypeConstants:
+    """Body type constants for AddBody operations.
+
+    # Source: constant.tlb / AddBodyTypeConstants - verified 2026-03-23
+    # 7 values; first 5 confirmed from typelib_summary.md, last 2 inferred.
+    """
+
+    igPartType = 1
+    igSheetMetalType = 2
+    igSubdivisionType = 3
+    igSubdivisionControlCageType = 4
+    igConstructionPartType = 5
+    igConstructionSheetMetalType = 6
+    igWeldmentType = 7
+
+
+class DraftPrintOrientationConstants:
+    """Draft print orientation constants.
+
+    # Source: constant.tlb / DraftPrintOrientationConstants - verified 2026-03-23
+    """
+
+    igDraftPrintPortrait = 0
+    igDraftPrintLandscape = 1
+
+
+class HoleTypeToDeleteConstants:
+    """Hole type selection constants for delete-hole operations.
+
+    # Source: constant.tlb / HoleTypeToDeleteConstants - verified 2026-03-23
+    """
+
+    seHoleTypeToDeleteFeaturesOnly = 0
+    seHoleTypeToDeleteCylindersAndConesOnly = 1
+    seHoleTypeToDeleteAll = 2

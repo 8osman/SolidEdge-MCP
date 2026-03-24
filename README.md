@@ -2,7 +2,7 @@
 
 AI-assisted CAD design through the [Model Context Protocol](https://modelcontextprotocol.io). Create, analyze, modify, and export Solid Edge models — all from your AI assistant.
 
-**252 MCP tools** | **404 unit tests** | Windows-only (COM automation)
+**582 MCP tools** | **1282 unit tests** | Windows-only (COM automation)
 
 ## What It Does
 
@@ -101,16 +101,27 @@ The server communicates with Solid Edge through Windows COM automation (pywin32)
 
 ```
 src/solidedge_mcp/
-├── server.py           # FastMCP server entry point (252 @mcp.tool() wrappers)
-├── backends/           # COM automation implementations
-│   ├── connection.py   # Application connection management
-│   ├── documents.py    # Document operations
-│   ├── sketching.py    # 2D sketch creation
-│   ├── features.py     # 3D feature operations
-│   ├── assembly.py     # Assembly operations
-│   ├── query.py        # Model interrogation
-│   ├── export.py       # Export and view operations
-│   └── constants.py    # Solid Edge API constants
+├── server.py              # FastMCP server entry point (lean, ~20 lines)
+├── managers.py            # Global manager instances and dependency wiring
+├── backends/              # COM automation implementations
+│   ├── connection.py      # Application connection management
+│   ├── documents.py       # Document operations
+│   ├── sketching.py       # 2D sketch creation
+│   ├── features.py        # 3D feature operations
+│   ├── assembly.py        # Assembly operations
+│   ├── query.py           # Model interrogation
+│   ├── export.py          # Export and view operations
+│   └── constants.py       # Solid Edge API constants
+├── tools/                 # MCP tool wrappers (582 tools)
+│   ├── __init__.py        # register_tools() orchestrator
+│   ├── connection.py      # 19 tools
+│   ├── documents.py       # 17 tools
+│   ├── sketching.py       # 40 tools
+│   ├── features.py        # 220 tools
+│   ├── assembly.py        # 85 tools
+│   ├── query.py           # 105 tools
+│   ├── export.py          # 94 tools
+│   └── diagnostics.py     # 2 tools
 ```
 
 ## Requirements

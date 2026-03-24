@@ -33,7 +33,7 @@ def close_document(save: bool = True) -> dict:
     return doc_manager.close_document(save)
 
 
-def activate_document(name_or_index) -> dict:
+def activate_document(name_or_index: str | int) -> dict:
     """Activate a specific open document by name or index."""
     return doc_manager.activate_document(name_or_index)
 

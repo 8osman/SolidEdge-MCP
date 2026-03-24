@@ -14,6 +14,17 @@ from win32com.client import VARIANT
 
 from .constants import FaceQueryConstants, ModelingModeConstants
 
+# Module-level mapping from FaceQueryConstants values to human-readable geometry names.
+# Used by get_face_info and related face-enumeration methods.
+FACE_GEOMETRY_TYPES = {
+    FaceQueryConstants.igQueryPlane: "plane",
+    FaceQueryConstants.igQueryCylinder: "cylinder",
+    FaceQueryConstants.igQueryCone: "cone",
+    FaceQueryConstants.igQuerySphere: "sphere",
+    FaceQueryConstants.igQueryTorus: "torus",
+    FaceQueryConstants.igQuerySpline: "spline",
+}
+
 
 class QueryManager:
     """Manages query and inspection operations"""
@@ -770,19 +781,9 @@ class QueryManager:
             doc, model = self._get_first_model()
             body = model.Body
 
-            # Query type constants (from SE type library)
-            query_types = {
-                6: "plane",  # igQueryPlane
-                10: "cylinder",  # igQueryCylinder
-                7: "cone",  # igQueryCone
-                9: "sphere",  # igQuerySphere
-                8: "torus",  # igQueryTorus
-                5: "spline",  # igQuerySpline
-            }
-
             # Build a set of face indices per geometry type
             geo_type_map = {}  # face_area -> geometry_type (approximate matching)
-            for qval, qname in query_types.items():
+            for qval, qname in FACE_GEOMETRY_TYPES.items():
                 try:
                     typed_faces = body.Faces(qval)
                     for j in range(1, typed_faces.Count + 1):
@@ -1495,13 +1496,15 @@ class QueryManager:
             Dict with status and color info
         """
         try:
+            # Validate RGB values are in 0-255 range
+            for name, value in [("red", red), ("green", green), ("blue", blue)]:
+                if not isinstance(value, int):
+                    return {"error": f"{name} must be an integer, got {type(value).__name__}"}
+                if value < 0 or value > 255:
+                    return {"error": f"{name} must be 0-255, got {value}"}
+
             doc, model = self._get_first_model()
             body = model.Body
-
-            # Clamp values to 0-255
-            red = max(0, min(255, red))
-            green = max(0, min(255, green))
-            blue = max(0, min(255, blue))
 
             style = body.Style
             style.SetForegroundColor(red, green, blue)
@@ -1894,6 +1897,13 @@ class QueryManager:
             Dict with status
         """
         try:
+            # Validate RGB values are in 0-255 range
+            for name, value in [("red", red), ("green", green), ("blue", blue)]:
+                if not isinstance(value, int):
+                    return {"error": f"{name} must be an integer, got {type(value).__name__}"}
+                if value < 0 or value > 255:
+                    return {"error": f"{name} must be 0-255, got {value}"}
+
             doc, model = self._get_first_model()
             body = model.Body
             faces = body.Faces(FaceQueryConstants.igQueryAll)

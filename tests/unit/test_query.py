@@ -690,7 +690,7 @@ class TestSetBodyColor:
         assert result["hex"] == "#ff0000"
         model.Body.Style.SetForegroundColor.assert_called_once_with(255, 0, 0)
 
-    def test_clamps_values(self, query_mgr):
+    def test_rejects_out_of_range_values(self, query_mgr):
         qm, doc = query_mgr
 
         model = MagicMock()
@@ -700,9 +700,8 @@ class TestSetBodyColor:
         doc.Models = models
 
         result = qm.set_body_color(300, -10, 128)
-        assert result["color"]["red"] == 255
-        assert result["color"]["green"] == 0
-        assert result["color"]["blue"] == 128
+        assert "error" in result
+        assert "0-255" in result["error"]
 
     def test_no_model(self, query_mgr):
         qm, doc = query_mgr

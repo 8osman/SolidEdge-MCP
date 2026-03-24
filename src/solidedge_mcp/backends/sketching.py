@@ -6,7 +6,6 @@ Handles creating and manipulating 2D sketches.
 
 import contextlib
 import math
-import profile
 import traceback
 from typing import Any
 
@@ -106,54 +105,6 @@ class SketchManager:
             return {"error": f"plane_index {plane_index} out of range (1–3)"}
         return self.create_sketch(plane_name)
     
-    def _enter_sketch_mode(self, profile, doc=None) -> dict:
-        """
-        Explicitly enter sketch edit mode on a profile object.
-        In SE 2024 and earlier, Profiles.Add(plane) automatically activates sketch
-        mode. In SE 2026+, the profile is created but sketch mode is not entered —
-        draw calls go nowhere and End() commits an empty profile.
-        Tries candidate activation methods in order. Also probes doc.Sketches and
-        returns full dir(profile) for diagnostics.
-        Returns dict with:
-        activation      – result string (see below)
-        profile_methods – sorted list of all public profile attributes
-        doc_has_sketches – whether doc.Sketches is accessible
-        activation values:
-        'not_needed'            – no candidate found (SE 2024 behaviour)
-        '<Method>() ok'         – method found and entered sketch mode
-        '<Method>() failed: …'  – method found but raised a COM error
-        """
-        # Gather full method list from profile for diagnostics
-        try:
-            profile_methods = sorted(m for m in dir(profile) if not m.startswith("_"))
-        except Exception:
-            profile_methods = []
-        # Check for doc.Sketches (possible SE 2026 alternative API path)
-        doc_has_sketches = False
-        if doc is not None:
-            try:
-                _ = doc.Sketches
-                doc_has_sketches = True
-            except Exception:
-                doc_has_sketches = False
-        # Broad set of candidates for entering sketch edit mode
-        activation = "not_needed"
-        for candidate in ("Open", "Activate", "Edit", "Begin", "Start", "Enter"):
-            try:
-                getattr(profile, candidate)()
-                activation = f"{candidate}() ok"
-                break
-            except AttributeError:
-                continue  # method absent in this SE version — try next
-            except Exception as e:
-                activation = f"{candidate}() failed: {e}"
-                break  # method exists but errored — don't try others
-        return {
-            "activation": activation,
-            "profile_methods": profile_methods,
-            "doc_has_sketches": doc_has_sketches,
-        }
-
     def draw_line(self, x1: float, y1: float, x2: float, y2: float) -> dict[str, Any]:
         """Draw a line in the active sketch"""
         try:

@@ -47,7 +47,8 @@ Unlike KiCad (which uses file parsing), Solid Edge automation requires Windows C
 
 ```
 src/solidedge_mcp/
-├── server.py              # FastMCP server entry point
+├── server.py              # FastMCP server entry point (lean, ~20 lines)
+├── managers.py            # Global manager instances and dependency wiring
 ├── backends/              # COM automation implementations
 │   ├── connection.py      # Application connection (GetActiveObject/Dispatch)
 │   ├── documents.py       # Document create/open/save/close
@@ -57,21 +58,30 @@ src/solidedge_mcp/
 │   ├── query.py           # Model interrogation
 │   ├── export.py          # Export to standard formats
 │   └── constants.py       # Solid Edge API constants
-├── tools/                 # MCP tool wrappers (pending)
-├── resources/             # MCP Resources (read-only state) (pending)
+├── tools/                 # MCP tool wrappers
+│   ├── __init__.py        # register_tools() orchestrator
+│   ├── connection.py      # 19 tools
+│   ├── documents.py       # 17 tools
+│   ├── sketching.py       # 40 tools
+│   ├── features.py        # 220 tools
+│   ├── assembly.py        # 85 tools
+│   ├── query.py           # 105 tools
+│   ├── export.py          # 94 tools
+│   └── diagnostics.py     # 2 tools
+├── resources/             # MCP Resources (pending)
 ├── prompts/               # MCP Prompt templates (pending)
 └── session/               # Session/undo management (pending)
 ```
 
 ### Current State
 
-**✅ FULLY IMPLEMENTED**: All 326 MCP tools are registered and operational!
+**✅ FULLY IMPLEMENTED**: All 582 MCP tools are registered and operational!
 
 - **Backend layer**: Complete COM automation using pywin32 (connection, documents, sketching, features, assembly, query, export, diagnostics)
-- **MCP tools**: All 326 tools registered via `tools/*.py` modules using `@mcp.tool()` decorator
-- **Tool categories**: Connection (6), Documents (13), Sketching (24), Primitives (8), Extrusions (6), Revolves (5), Cutouts (10), Ref Planes (9), Rounds/Chamfers/Holes (9), Mirror (1), Loft (2), Sweep (2), Helix (4), Surfaces (3), Sheet Metal (8), Body Operations (9), Simplification (4), View (7), Variables (5), Custom Properties (3), Body Topology (3), Performance (2), Query/Analysis (20), Feature Management (5), Draft/Drawing (10), Export (10), Assembly (25), Part Features (10), Select Set (3), Diagnostics (2)
+- **MCP tools**: All 582 tools registered via `tools/*.py` modules using `register(mcp)` pattern
+- **Tool modules**: connection (19), documents (17), sketching (40), features (220), assembly (85), query (105), export (94), diagnostics (2)
 - **Coverage**: 97% of core Solid Edge Part COM API feature collections implemented
-- **Test suite**: 586 unit tests across 6 test files
+- **Test suite**: 1282 unit tests across 6 test files
 
 **Pending**: Resource providers (read-only state), prompt templates, session management/undo
 
@@ -79,11 +89,11 @@ src/solidedge_mcp/
 
 Following the MCP spec, the server exposes:
 
-- **Tools** ✅ (326 implemented): Actions that create/modify models (connect, create_sketch, extrude, cutout, round, chamfer, hole, mirror, place_component, export)
+- **Tools** ✅ (582 implemented): Actions that create/modify models (connect, create_sketch, extrude, cutout, round, chamfer, hole, mirror, place_component, export)
 - **Resources** ⏳ (pending): Read-only model data (feature list, component tree, mass properties, document info)
 - **Prompts** ⏳ (pending): Conversation templates (design review, manufacturability check, modeling guidance)
 
-### Tool Categories (326 total)
+### Tool Categories (582 total)
 
 See `reference/TYPELIB_IMPLEMENTATION_MAP.md` for the complete list. High-level categories:
 
@@ -118,19 +128,24 @@ See `reference/TYPELIB_IMPLEMENTATION_MAP.md` for the complete list. High-level 
 
 ### Tool Registration Pattern
 
-All backend operations are wrapped as MCP tools using the `@mcp.tool()` decorator. Example:
+Each `tools/*.py` module defines plain functions and a `register(mcp)` function that registers them. Example:
 
 ```python
-@mcp.tool()
+# In tools/connection.py:
 def connect_to_solidedge(start_if_needed: bool = True) -> dict:
     """Connect to Solid Edge application (start if needed)"""
     return connection_manager.connect(start_if_needed)
+
+def register(mcp):
+    mcp.tool()(connect_to_solidedge)
 ```
 
+The `tools/__init__.py` orchestrator calls each module's `register(mcp)` from the top-level `register_tools(mcp)` function, which is invoked in `server.py`.
+
 **Key patterns:**
-- Tools call backend manager methods (e.g., `connection_manager`, `feature_manager`, `sketch_manager`)
+- Tools call backend manager methods (e.g., `connection`, `feature_manager`, `sketch_manager`)
 - All tools return `Dict[str, Any]` with consistent structure: `{"status": "...", ...}` or `{"error": "...", "traceback": "..."}`
-- Backend managers are initialized globally at module level in `server.py`
+- Backend managers are initialized globally in `managers.py` (not `server.py`)
 - Type hints on all parameters for better IDE support and validation
 - Docstrings describe purpose, parameters, and return values
 
@@ -139,13 +154,13 @@ def connect_to_solidedge(start_if_needed: bool = True) -> dict:
 The codebase uses a manager pattern to organize backend operations:
 
 ```python
-# Global manager instances (initialized in server.py)
-connection_manager = ConnectionManager()
-doc_manager = DocumentManager(connection_manager)
+# Global manager instances (initialized in managers.py)
+connection = SolidEdgeConnection()
+doc_manager = DocumentManager(connection)
 sketch_manager = SketchManager(doc_manager)
 feature_manager = FeatureManager(doc_manager, sketch_manager)
-assembly_manager = AssemblyManager(doc_manager)
-query_manager = QueryManager(doc_manager)
+assembly_manager = AssemblyManager(doc_manager, sketch_manager)
+query_manager = QueryManager(doc_manager, sketch_manager)
 export_manager = ExportManager(doc_manager)
 view_manager = ViewModel(doc_manager)
 ```
@@ -234,7 +249,7 @@ When adding new capabilities:
 3. **Verify constants**: Look up any enum values in the constants type library data, add to `backends/constants.py` if missing
 4. **Backend first**: Implement the raw COM operation in the appropriate `backends/` module (e.g., `features.py` for new feature types)
 5. **Test manually**: Use `python -i` to import and test the backend function directly, or use the diagnostic tools
-6. **Wrap as tool**: Add `@mcp.tool()` decorator wrapper in `server.py` that calls the backend manager method
+6. **Wrap as tool**: Add tool function and `register(mcp)` call in the appropriate `tools/*.py` module
 7. **Update tracking**: Update `reference/TYPELIB_IMPLEMENTATION_MAP.md` to mark the tool as implemented
 8. **Add tests**: Write pytest tests in `tests/unit/` or `tests/integration/`
 9. **Update docs**: Add to README.md if it's a major user-facing feature
@@ -253,13 +268,13 @@ print(diagnose_document(doc))
 1. Look up the method signature in `reference/typelib_dump.json` (search for the method name in the relevant .tlb)
 2. Look up any required constants in `Program/constant.tlb > enums` and add to `backends/constants.py`
 3. Add backend method to `backends/features.py` in the `FeatureManager` class, using exact parameter names/types from the type library
-4. Add MCP tool wrapper in `server.py` in the appropriate section (marked with comments)
+4. Add MCP tool wrapper in the appropriate `tools/*.py` module and register it in that module's `register(mcp)` function
 5. Follow the existing pattern: try/except, return dict with status or error
 6. Update `reference/TYPELIB_IMPLEMENTATION_MAP.md` - check off the tool and update counts
 
 **Checking tool count:**
 ```bash
-grep -c "@mcp.tool()" src/solidedge_mcp/server.py
+grep -c "mcp.tool()" src/solidedge_mcp/tools/*.py
 ```
 
 ## Common Workflows

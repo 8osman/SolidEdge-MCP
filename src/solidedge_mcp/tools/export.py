@@ -519,7 +519,7 @@ def add_assembly_drawing_view_ex(
     y: float = 0.15,
     orientation: str = "Isometric",
     scale: float = 1.0,
-    config: str = None,
+    config: str | None = None,
 ) -> dict:
     """Add an extended assembly drawing view with optional configuration."""
     return export_manager.add_assembly_drawing_view_ex(x, y, orientation, scale, config)

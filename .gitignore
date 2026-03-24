@@ -14,3 +14,28 @@ nul
 
 # Generated type library reference (19+ MB JSON)
 reference/typelib_dump.json
+
+# Solid Edge files (may be generated during testing)
+*.par
+*.asm
+*.psm
+*.dft
+*.pwb
+
+# Export artifacts
+*.step
+*.stp
+*.stl
+*.iges
+*.igs
+*.x_t
+*.x_b
+*.jt
+*.sat
+
+# Plans (session artifacts)
+plans/
+
+# Scratch/debug files
+test.py
+probe_and_patch.py

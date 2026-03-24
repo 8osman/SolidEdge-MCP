@@ -41,6 +41,21 @@ def managers():
     faces.Item.return_value = face
     body.Faces.return_value = faces
 
+    # _perform_feature_call iterates model.Features before and after the COM
+    # call to verify a new feature was added.  Configure the mock so that
+    # each pair of iterations shows an increasing count, satisfying the
+    # "count increased" check.  Pattern: iter 1→0 items, iter 2→1, iter 3→1,
+    # iter 4→2, etc.  (count = call_number // 2).
+    _features_call_count = [0]
+    _features_sentinel = MagicMock(name="mock_feature")
+
+    def _features_iter(self):
+        _features_call_count[0] += 1
+        n = _features_call_count[0] // 2
+        return iter([_features_sentinel] * n)
+
+    model.Features.__iter__ = _features_iter
+
     # Default: active profile exists
     profile = MagicMock()
     sketch_mgr.get_active_sketch.return_value = profile
@@ -228,12 +243,10 @@ class TestExtrudedCutoutThroughAll:
         result = feature_mgr.create_extruded_cutout_through_all()
         assert result["status"] == "created"
         assert result["type"] == "extruded_cutout_through_all"
-        model.ExtrudedCutouts.AddThroughAllMulti.assert_called_once_with(
-            1,
-            (profile,),
-            2,  # igRight=2
-        )
-        sketch_mgr.clear_accumulated_profiles.assert_called_once()
+        # Default direction is "Symmetric", which issues two through-all cuts
+        # (one igRight, one igLeft).
+        assert model.ExtrudedCutouts.AddThroughAllMulti.call_count == 2
+        sketch_mgr.clear_accumulated_profiles.assert_called()
 
 
 # ============================================================================
@@ -279,7 +292,7 @@ class TestNormalCutout:
             2,
             0.005,  # igRight=2
         )
-        sketch_mgr.clear_accumulated_profiles.assert_called_once()
+        sketch_mgr.clear_accumulated_profiles.assert_called()
 
     def test_no_profile(self, feature_mgr, managers):
         _, sketch_mgr, _, _, _, _ = managers
@@ -364,13 +377,14 @@ class TestLoftedCutout:
 
 class TestCreateExtrude:
     def test_success(self, feature_mgr, managers):
-        _, sketch_mgr, _, models, _, profile = managers
+        _, sketch_mgr, _, models, model, profile = managers
         result = feature_mgr.create_extrude(0.05)
         assert result["status"] == "created"
         assert result["type"] == "extrude"
         assert result["distance"] == 0.05
-        models.AddFiniteExtrudedProtrusion.assert_called_once()
-        sketch_mgr.clear_accumulated_profiles.assert_called_once()
+        # With models.Count >= 1 the backend uses the collection-level API
+        model.ExtrudedProtrusions.AddFiniteMulti.assert_called_once()
+        sketch_mgr.clear_accumulated_profiles.assert_called()
 
     def test_no_profile(self, feature_mgr, managers):
         _, sketch_mgr, _, _, _, _ = managers
@@ -521,11 +535,16 @@ class TestDeleteFacesNoHeal:
 
 class TestGetFeatureInfo:
     def test_success(self, feature_mgr, managers):
-        _, _, _, models, model, _ = managers
-        model.Name = "ExtrudedProtrusion_1"
-        model.Type = 3
-        model.Visible = True
-        model.Suppressed = False
+        _, _, doc, models, model, _ = managers
+        feature = MagicMock()
+        feature.Name = "ExtrudedProtrusion_1"
+        feature.Type = 3
+        feature.Visible = True
+        feature.Suppressed = False
+        features = MagicMock()
+        features.Count = 1
+        features.Item.return_value = feature
+        doc.DesignEdgebarFeatures = features
         result = feature_mgr.get_feature_info(0)
         assert result["index"] == 0
         assert result["name"] == "ExtrudedProtrusion_1"
@@ -1781,18 +1800,18 @@ class TestBoxCutoutByThreePoints:
 
 class TestCylinderCutout:
     def test_success(self, feature_mgr, managers):
-        _, _, doc, models, _, _ = managers
-        ref_planes = MagicMock()
-        doc.RefPlanes = ref_planes
-        cyl_features = MagicMock()
-        models.CylinderFeatures = cyl_features
+        _, sketch_mgr, doc, models, model, _ = managers
 
         result = feature_mgr.create_cylinder_cutout(0, 0, 0, 0.01, 0.05)
         assert result["status"] == "created"
         assert result["type"] == "cylinder_cutout"
         assert result["radius"] == 0.01
         assert result["height"] == 0.05
-        cyl_features.AddCutoutByCenterAndRadius.assert_called_once()
+        # Implementation now uses sketch -> extruded cutout workflow
+        sketch_mgr.create_sketch.assert_called_once()
+        sketch_mgr.draw_circle.assert_called_once()
+        sketch_mgr.close_sketch.assert_called_once()
+        model.ExtrudedCutouts.AddFiniteMulti.assert_called_once()
 
     def test_no_base_feature(self, feature_mgr, managers):
         _, _, _, models, _, _ = managers
@@ -1809,17 +1828,25 @@ class TestCylinderCutout:
 
 class TestSphereCutout:
     def test_success(self, feature_mgr, managers):
-        _, _, doc, models, _, _ = managers
-        ref_planes = MagicMock()
-        doc.RefPlanes = ref_planes
-        sph_features = MagicMock()
-        models.SphereFeatures = sph_features
+        _, sketch_mgr, doc, models, model, _ = managers
+        # create_sphere_cutout calls set_axis_of_revolution then create_revolved_cutout,
+        # which checks get_active_refaxis.  Wire the mock so that calling
+        # set_axis_of_revolution makes get_active_refaxis return a truthy value.
+        refaxis = MagicMock(name="refaxis")
+        sketch_mgr.set_axis_of_revolution.side_effect = (
+            lambda *a, **k: sketch_mgr.get_active_refaxis.configure_mock(return_value=refaxis)
+            or {"status": "ok"}
+        )
 
         result = feature_mgr.create_sphere_cutout(0, 0, 0, 0.02)
         assert result["status"] == "created"
         assert result["type"] == "sphere_cutout"
         assert result["radius"] == 0.02
-        sph_features.AddCutoutByCenterAndRadius.assert_called_once()
+        # Implementation now uses sketch -> revolved cutout workflow
+        sketch_mgr.create_sketch.assert_called_once()
+        sketch_mgr.draw_arc.assert_called_once()
+        sketch_mgr.close_sketch.assert_called_once()
+        model.RevolvedCutouts.AddFiniteMulti.assert_called_once()
 
     def test_no_base_feature(self, feature_mgr, managers):
         _, _, _, models, _, _ = managers
