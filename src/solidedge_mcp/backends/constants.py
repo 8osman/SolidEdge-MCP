@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -353,3 +353,120 @@ class SaveAsConstants:
 
     SaveAs = 0
     SaveCopyAs = 1
+
+
+# =====================================================================
+# Generative Design Constants (from constant.tlb)
+# =====================================================================
+
+
+class GenerativeConstraintTypeConstants:
+    """Generative design constraint type constants.
+
+    # Source: constant.tlb / GenerativeConstraintTypeConstants - 5 values
+    """
+
+    seGenerativeDesignUnknownConstraint = 0
+    seGenerativeDesignFixedConstraint = 1
+    seGenerativeDesignPinnedConstraint = 2
+    seGenerativeDesignDisplacementConstraint = 3
+    seGenerativeDesignMaximumDisplacementConstraint = 4
+
+
+class GenerativeDirectionTypeConstants:
+    """Generative design direction type constants.
+
+    # Source: constant.tlb / GenerativeDirectionTypeConstants - 8 values
+    """
+
+    seGenerativeDesignDirectionTypeUnknown = 0
+    seGenerativeDesignDirectionTypeNormalToFace = 1
+    seGenerativeDesignDirectionTypeAlongVector = 2
+    seGenerativeDesignDirectionTypeByXYZComponents = 3
+    seGenerativeDesignDirectionTypeAbsoluteMagnitude = 4
+    seGenerativeDesignDirectionTypeAlongEdge = 5
+    seGenerativeDesignDirectionTypeAlongAxis = 6
+    seGenerativeDesignDirectionTypeByComponents = 7
+
+
+class GenerativeLoadTypeConstants:
+    """Generative design load type constants.
+
+    # Source: constant.tlb / GenerativeLoadTypeConstants - 4 values
+    """
+
+    seGenerativeDesignUnknownLoad = 0
+    seGenerativeDesignForceLoad = 1
+    seGenerativeDesignPressureLoad = 2
+    seGenerativeDesignTorqueLoad = 3
+
+
+class GenerativeMaterialExtrusionAxisConstants:
+    """Generative design material extrusion axis constants.
+
+    # Source: constant.tlb / GenerativeMaterialExtrusionAxisConstants - 4 values
+    """
+
+    seGenerativeMaterialExtrusionAxisConstantsNone = 0
+    seGenerativeMaterialExtrusionAxisConstantsX = 1
+    seGenerativeMaterialExtrusionAxisConstantsY = 2
+    seGenerativeMaterialExtrusionAxisConstantsZ = 3
+
+
+class GenerativeMaterialExtrusionDirectionConstants:
+    """Generative design material extrusion direction constants.
+
+    # Source: constant.tlb / GenerativeMaterialExtrusionDirectionConstants - 3 values
+    """
+
+    seGenerativeMaterialExtrusionDirectionConstantsPositive = 0
+    seGenerativeMaterialExtrusionDirectionConstantsNegative = 1
+    seGenerativeMaterialExtrusionDirectionConstantsBoth = 2
+
+
+class GenerativeOverhangDraftAngleDirectionConstants:
+    """Generative design overhang draft angle direction constants.
+
+    # Source: constant.tlb / GenerativeOverhangDraftAngleDirectionConstants - 4 values
+    """
+
+    seGenerativeOverhangDraftAngleDirectionConstantsNone = 0
+    seGenerativeOverhangDraftAngleDirectionConstantsX = 1
+    seGenerativeOverhangDraftAngleDirectionConstantsY = 2
+    seGenerativeOverhangDraftAngleDirectionConstantsZ = 3
+
+
+class GenerativePlanarSymmetryTypeConstants:
+    """Generative design planar symmetry type constants.
+
+    # Source: constant.tlb / GenerativePlanarSymmetryTypeConstants - 3 values
+    """
+
+    seGenerativePlanarSymmetryTypeHalf = 1
+    seGenerativePlanarSymmetryTypeQuarter = 2
+    seGenerativePlanarSymmetryTypeOneEighth = 3
+
+
+class GenerativeStudyNotReadyForSolveReasons:
+    """Reasons a generative study is not ready to solve.
+
+    # Source: constant.tlb / GenerativeStudyNotReadyForSolveReasons - 6 values
+    """
+
+    seGenerativeDesignStudyNotReadyForSolveUnknownReason = 0
+    seGenerativeDesignStudyNotReadyForSolveDesignSpaceUndefined = 1
+    seGenerativeDesignStudyNotReadyForSolveMaterialNotDefined = 2
+    seGenerativeDesignStudyNotReadyForSolveDoesNotHaveAtLeastOneValidLoadCase = 3
+    seGenerativeDesignStudyNotReadyForSolveAllLoadCasesSuppressed = 4
+    seGenerativeDesignStudyNotReadyForSolveNoConstraintDefined = 5
+
+
+class GenerativeStudyOptimizationTypeConstants:
+    """Generative study optimization type constants.
+
+    # Source: constant.tlb / GenerativeStudyOptimizationType - 3 values
+    """
+
+    seGenerativeStudyOptimizationTypeUnknown = 0
+    seGenerativeStudyOptimizationTypeReduceMassByPercentage = 1
+    seGenerativeStudyOptimizationTypeFactorOfSafety = 2

@@ -5,6 +5,7 @@ from . import (
     documents,
     export,
     features,
+    generative,
     query,
     sheet_metal,
     sketching,
@@ -21,4 +22,5 @@ def register_tools(mcp):
     sheet_metal.register(mcp)
     query.register(mcp)
     export.register(mcp)
+    generative.register(mcp)
     diagnostics.register(mcp)
