@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -353,3 +353,116 @@ class SaveAsConstants:
 
     SaveAs = 0
     SaveCopyAs = 1
+
+
+# =============================================================================
+# Surface Modeling Constants
+# =============================================================================
+
+
+class ExtendSurfaceExtentTypeConstants:
+    """Surface extension type constants.
+
+    Source: constant.tlb / ExtendSurfaceExtentTypeConstants [6 values]
+    """
+
+    igESNatural = 1
+    igESLinear = 2
+    igESLinearTangentContinuous = 3
+    igESLinearCurvatureContinuous = 4
+    igESReflective = 5
+    igESCurvatureContinuous = 6
+
+
+class CopySurfaceExternalBoundaryConstants:
+    """Copy surface external boundary options.
+
+    Source: constant.tlb / CopySurfaceExternalBoundaryConstants [2 values]
+    """
+
+    igCopySurfaceRemoveExternalBoundaries = 1
+    igCopySurfaceCopyExternalBoundaries = 2
+
+
+class CopySurfaceInternalBoundaryConstants:
+    """Copy surface internal boundary options.
+
+    Source: constant.tlb / CopySurfaceInternalBoundaryConstants [2 values]
+    """
+
+    igCopySurfaceRemoveInternalBoundaries = 1
+    igCopySurfaceCopyInternalBoundaries = 2
+
+
+class TrimSurfaceAreaSideConstants:
+    """Trim surface area side constants.
+
+    Source: constant.tlb / TrimSurfaceAreaSideConstants [2 values]
+    """
+
+    igTSLeft = 1
+    igTSRight = 2
+
+
+class SurfaceByBoundaryConstants:
+    """Surface by boundary type constants.
+
+    Source: constant.tlb / SurfaceByBoundaryConstants [2 values]
+    """
+
+    igSurfaceByBoundaryPreferPlanar = 1
+    igSurfaceByBoundaryTangent = 2
+
+
+class SurfaceByBoundaryFillPreference:
+    """Surface by boundary fill preference constants.
+
+    Source: constant.tlb / SurfaceByBoundaryFillPreference [4 values]
+    """
+
+    igSurfaceByBoundaryFillSmooth = 1
+    igSurfaceByBoundaryFillNonSmooth = 2
+    igSurfaceByBoundaryFillPreferPlane = 3
+    igSurfaceByBoundaryFillPlaneOnly = 4
+
+
+class SurfaceByBoundaryInternalSmoothness:
+    """Surface by boundary internal smoothness constants.
+
+    Source: constant.tlb / SurfaceByBoundaryInternalSmoothness [2 values]
+    """
+
+    igSurfaceByBoundarySharp = 1
+    igSurfaceByBoundarySmooth = 2
+
+
+class SurfaceByBoundaryPatchTopology:
+    """Surface by boundary patch topology constants.
+
+    Source: constant.tlb / SurfaceByBoundaryPatchTopology [3 values]
+    """
+
+    igSurfaceByBoundaryMinimal = 1
+    igSurfaceByBoundarySingle = 2
+    igSurfaceByBoundaryMultiple = 3
+
+
+class SurfaceByBoundaryTangencyType:
+    """Surface by boundary tangency type constants.
+
+    Source: constant.tlb / SurfaceByBoundaryTangencyType [3 values]
+    """
+
+    igSurfaceByBoundaryTangential = 50
+    igSurfaceByBoundaryNatural = 113
+    igSurfaceByBoundaryCurvatureContinuous = 171
+
+
+class SurfaceByBoundaryOptimise:
+    """Surface by boundary optimisation constants.
+
+    Source: constant.tlb / SurfaceByBoundaryOptimise [2 values]
+    """
+
+    igSurfaceByBoundaryQuality = 1
+    igSurfaceByBoundaryPerformance = 2

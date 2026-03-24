@@ -5911,3 +5911,519 @@ class TestCreateSlotSyncMultiBody:
         result = feature_mgr.create_slot_sync_multi_body(0.005, 0.01, "Reverse")
         assert result["status"] == "created"
         assert result["direction"] == "Reverse"
+
+
+# ============================================================================
+# ADVANCED SURFACE MODELING (Tier 2)
+# ============================================================================
+
+
+class TestCreateBlueSurf:
+    def test_success(self, feature_mgr, managers):
+        _, sketch_mgr, _, _, model, _ = managers
+        p1, p2 = MagicMock(), MagicMock()
+        sketch_mgr.get_accumulated_profiles.return_value = [p1, p2]
+        model.BlueSurfs = MagicMock()
+
+        result = feature_mgr.create_bluesurf()
+        assert result["status"] == "created"
+        assert result["type"] == "bluesurf"
+        assert result["num_cross_sections"] == 2
+        assert result["num_guide_curves"] == 0
+        model.BlueSurfs.Add.assert_called_once()
+
+    def test_with_guide_curves(self, feature_mgr, managers):
+        _, sketch_mgr, _, _, model, _ = managers
+        p1, p2, g1 = MagicMock(), MagicMock(), MagicMock()
+        sketch_mgr.get_accumulated_profiles.return_value = [p1, p2, g1]
+        model.BlueSurfs = MagicMock()
+
+        result = feature_mgr.create_bluesurf(num_cross_sections=2, num_guide_curves=1)
+        assert result["status"] == "created"
+        assert result["num_cross_sections"] == 2
+        assert result["num_guide_curves"] == 1
+        model.BlueSurfs.Add.assert_called_once()
+
+    def test_not_enough_profiles(self, feature_mgr, managers):
+        _, sketch_mgr, _, _, _, _ = managers
+        sketch_mgr.get_accumulated_profiles.return_value = [MagicMock()]
+
+        result = feature_mgr.create_bluesurf()
+        assert "error" in result
+        assert "at least 2" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, sketch_mgr, _, models, _, _ = managers
+        models.Count = 0
+        p1, p2 = MagicMock(), MagicMock()
+        sketch_mgr.get_accumulated_profiles.return_value = [p1, p2]
+
+        result = feature_mgr.create_bluesurf()
+        assert "error" in result
+        assert "No base feature" in result["error"]
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, sketch_mgr, _, _, model, _ = managers
+        p1, p2 = MagicMock(), MagicMock()
+        sketch_mgr.get_accumulated_profiles.return_value = [p1, p2]
+        model.BlueSurfs = MagicMock()
+        model.BlueSurfs.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.create_bluesurf()
+        assert "error" in result
+
+
+class TestExtendSurface:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.ExtendSurfaces = MagicMock()
+
+        result = feature_mgr.extend_surface(0, 0, 0.01)
+        assert result["status"] == "created"
+        assert result["type"] == "extend_surface"
+        assert result["distance"] == 0.01
+        assert result["extent_type"] == "Natural"
+        model.ExtendSurfaces.Add.assert_called_once()
+
+    def test_linear_type(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.ExtendSurfaces = MagicMock()
+
+        result = feature_mgr.extend_surface(0, 0, 0.02, "Linear")
+        assert result["status"] == "created"
+        assert result["extent_type"] == "Linear"
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.extend_surface(99, 0, 0.01)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_edge_index(self, feature_mgr, managers):
+        _, _, _, _, _, _ = managers
+        result = feature_mgr.extend_surface(0, 99, 0.01)
+        assert "error" in result
+        assert "Invalid edge_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.extend_surface(0, 0, 0.01)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.ExtendSurfaces = MagicMock()
+        model.ExtendSurfaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.extend_surface(0, 0, 0.01)
+        assert "error" in result
+
+
+class TestTrimSurface:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.TrimSurfaces = MagicMock()
+
+        result = feature_mgr.trim_surface(0, 0)
+        assert result["status"] == "created"
+        assert result["type"] == "trim_surface"
+        assert result["side"] == "Left"
+        model.TrimSurfaces.Add.assert_called_once()
+
+    def test_right_side(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.TrimSurfaces = MagicMock()
+
+        result = feature_mgr.trim_surface(0, 0, "Right")
+        assert result["status"] == "created"
+        assert result["side"] == "Right"
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.trim_surface(99, 0)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_trim_face_index(self, feature_mgr, managers):
+        result = feature_mgr.trim_surface(0, 99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.trim_surface(0, 0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.TrimSurfaces = MagicMock()
+        model.TrimSurfaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.trim_surface(0, 0)
+        assert "error" in result
+
+
+class TestOffsetSurface:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.OffsetSurfaces = MagicMock()
+
+        result = feature_mgr.offset_surface(0, 0.005)
+        assert result["status"] == "created"
+        assert result["type"] == "offset_surface"
+        assert result["distance"] == 0.005
+        model.OffsetSurfaces.Add.assert_called_once()
+
+    def test_negative_offset(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.OffsetSurfaces = MagicMock()
+
+        result = feature_mgr.offset_surface(0, -0.003)
+        assert result["status"] == "created"
+        assert result["distance"] == -0.003
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.offset_surface(99, 0.005)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.offset_surface(0, 0.005)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.OffsetSurfaces = MagicMock()
+        model.OffsetSurfaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.offset_surface(0, 0.005)
+        assert "error" in result
+
+
+class TestCopySurface:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.CopySurfaces = MagicMock()
+
+        result = feature_mgr.copy_surface(0)
+        assert result["status"] == "created"
+        assert result["type"] == "copy_surface"
+        assert result["external_boundary"] == "Copy"
+        assert result["internal_boundary"] == "Copy"
+        model.CopySurfaces.Add.assert_called_once()
+
+    def test_remove_boundaries(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.CopySurfaces = MagicMock()
+
+        result = feature_mgr.copy_surface(0, "Remove", "Remove")
+        assert result["status"] == "created"
+        assert result["external_boundary"] == "Remove"
+        assert result["internal_boundary"] == "Remove"
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.copy_surface(99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.copy_surface(0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.CopySurfaces = MagicMock()
+        model.CopySurfaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.copy_surface(0)
+        assert "error" in result
+
+
+class TestStitchSurfaces:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.StitchSurfaces = MagicMock()
+        # Need 2 faces
+        body = model.Body
+        face1 = MagicMock()
+        face2 = MagicMock()
+        faces = MagicMock()
+        faces.Count = 2
+        faces.Item.side_effect = lambda i: {1: face1, 2: face2}[i]
+        body.Faces.return_value = faces
+
+        result = feature_mgr.stitch_surfaces([0, 1])
+        assert result["status"] == "created"
+        assert result["type"] == "stitch_surfaces"
+        assert result["num_faces"] == 2
+        model.StitchSurfaces.Add.assert_called_once()
+
+    def test_not_enough_faces(self, feature_mgr, managers):
+        result = feature_mgr.stitch_surfaces([0])
+        assert "error" in result
+        assert "At least 2" in result["error"]
+
+    def test_empty_list(self, feature_mgr, managers):
+        result = feature_mgr.stitch_surfaces([])
+        assert "error" in result
+        assert "At least 2" in result["error"]
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.stitch_surfaces([0, 99])
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.stitch_surfaces([0, 1])
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.StitchSurfaces = MagicMock()
+        model.StitchSurfaces.Add.side_effect = Exception("COM error")
+        body = model.Body
+        face1 = MagicMock()
+        face2 = MagicMock()
+        faces = MagicMock()
+        faces.Count = 2
+        faces.Item.side_effect = lambda i: {1: face1, 2: face2}[i]
+        body.Faces.return_value = faces
+
+        result = feature_mgr.stitch_surfaces([0, 1])
+        assert "error" in result
+
+
+class TestReplaceFace:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.ReplaceFaces = MagicMock()
+
+        result = feature_mgr.replace_face(0, 0)
+        assert result["status"] == "created"
+        assert result["type"] == "replace_face"
+        model.ReplaceFaces.Add.assert_called_once()
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.replace_face(99, 0)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_replacement_face_index(self, feature_mgr, managers):
+        result = feature_mgr.replace_face(0, 99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.replace_face(0, 0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.ReplaceFaces = MagicMock()
+        model.ReplaceFaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.replace_face(0, 0)
+        assert "error" in result
+
+
+class TestIntersectSurfaces:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.IntersectSurfaces = MagicMock()
+
+        result = feature_mgr.intersect_surfaces(0, 0)
+        assert result["status"] == "created"
+        assert result["type"] == "intersect_surfaces"
+        model.IntersectSurfaces.Add.assert_called_once()
+
+    def test_invalid_face_index1(self, feature_mgr, managers):
+        result = feature_mgr.intersect_surfaces(99, 0)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_face_index2(self, feature_mgr, managers):
+        result = feature_mgr.intersect_surfaces(0, 99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.intersect_surfaces(0, 0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.IntersectSurfaces = MagicMock()
+        model.IntersectSurfaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.intersect_surfaces(0, 0)
+        assert "error" in result
+
+
+class TestSurfaceByBoundary:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.SurfaceByBoundaries = MagicMock()
+        body = model.Body
+        edge1 = MagicMock()
+        edge2 = MagicMock()
+        edges = MagicMock()
+        edges.Count = 2
+        edges.Item.side_effect = lambda i: {1: edge1, 2: edge2}[i]
+        body.Edges.return_value = edges
+
+        result = feature_mgr.surface_by_boundary([0, 1])
+        assert result["status"] == "created"
+        assert result["type"] == "surface_by_boundary"
+        assert result["num_edges"] == 2
+        model.SurfaceByBoundaries.Add.assert_called_once()
+
+    def test_empty_list(self, feature_mgr, managers):
+        result = feature_mgr.surface_by_boundary([])
+        assert "error" in result
+        assert "At least 1" in result["error"]
+
+    def test_invalid_edge_index(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        body = model.Body
+        edges = MagicMock()
+        edges.Count = 1
+        body.Edges.return_value = edges
+
+        result = feature_mgr.surface_by_boundary([0, 99])
+        assert "error" in result
+        assert "Invalid edge_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.surface_by_boundary([0])
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.SurfaceByBoundaries = MagicMock()
+        model.SurfaceByBoundaries.Add.side_effect = Exception("COM error")
+        body = model.Body
+        edge1 = MagicMock()
+        edges = MagicMock()
+        edges.Count = 1
+        edges.Item.return_value = edge1
+        body.Edges.return_value = edges
+
+        result = feature_mgr.surface_by_boundary([0])
+        assert "error" in result
+
+
+class TestSplitFace:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.SplitFaces = MagicMock()
+
+        result = feature_mgr.split_face(0, 0)
+        assert result["status"] == "created"
+        assert result["type"] == "split_face"
+        model.SplitFaces.Add.assert_called_once()
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.split_face(99, 0)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_split_face_index(self, feature_mgr, managers):
+        result = feature_mgr.split_face(0, 99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.split_face(0, 0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.SplitFaces = MagicMock()
+        model.SplitFaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.split_face(0, 0)
+        assert "error" in result
+
+
+class TestMidSurface:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.MidSurfaces = MagicMock()
+
+        result = feature_mgr.mid_surface(0, 0)
+        assert result["status"] == "created"
+        assert result["type"] == "mid_surface"
+        model.MidSurfaces.Add.assert_called_once()
+
+    def test_invalid_face_index1(self, feature_mgr, managers):
+        result = feature_mgr.mid_surface(99, 0)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_face_index2(self, feature_mgr, managers):
+        result = feature_mgr.mid_surface(0, 99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.mid_surface(0, 0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.MidSurfaces = MagicMock()
+        model.MidSurfaces.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.mid_surface(0, 0)
+        assert "error" in result
+
+
+class TestIntersectionCurve:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.IntersectionCurves = MagicMock()
+
+        result = feature_mgr.intersection_curve(0, 0)
+        assert result["status"] == "created"
+        assert result["type"] == "intersection_curve"
+        model.IntersectionCurves.Add.assert_called_once()
+
+    def test_invalid_face_index1(self, feature_mgr, managers):
+        result = feature_mgr.intersection_curve(99, 0)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_invalid_face_index2(self, feature_mgr, managers):
+        result = feature_mgr.intersection_curve(0, 99)
+        assert "error" in result
+        assert "Invalid face_index" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.intersection_curve(0, 0)
+        assert "error" in result
+
+    def test_com_exception(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.IntersectionCurves = MagicMock()
+        model.IntersectionCurves.Add.side_effect = Exception("COM error")
+
+        result = feature_mgr.intersection_curve(0, 0)
+        assert "error" in result

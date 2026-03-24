@@ -12,8 +12,11 @@ import pythoncom
 from win32com.client import VARIANT
 
 from .constants import (
+    CopySurfaceExternalBoundaryConstants,
+    CopySurfaceInternalBoundaryConstants,
     DirectionConstants,
     DraftSideConstants,
+    ExtendSurfaceExtentTypeConstants,
     ExtentTypeConstants,
     FaceQueryConstants,
     FeatureOperationConstants,
@@ -26,6 +29,7 @@ from .constants import (
     TreatmentCrownSideConstants,
     TreatmentCrownTypeConstants,
     TreatmentTypeConstants,
+    TrimSurfaceAreaSideConstants,
 )
 
 
@@ -68,7 +72,7 @@ class FeatureManager:
                         pass
                 return None, {
                     "error": "Feature operation failed - COM API returned None",
-                    "details": "The Solid Edge COM API did not create the feature."
+                    "details": "The Solid Edge COM API did not create the feature.",
                 }
 
             # Verify feature count increased if we were able to read it
@@ -83,7 +87,7 @@ class FeatureManager:
                                 pass
                         return None, {
                             "error": "Feature not added to model",
-                            "details": f"Feature count before: {feature_count_before}, after: {feature_count_after}."
+                            "details": f"Feature count before: {feature_count_before}, after: {feature_count_after}.",
                         }
                 except Exception:
                     pass
@@ -110,6 +114,7 @@ class FeatureManager:
         """
         try:
             from .query import QueryManager
+
             bbox_data = QueryManager(self.doc_manager).get_bounding_box()
             if "error" in bbox_data:
                 return
@@ -145,7 +150,7 @@ class FeatureManager:
         try:
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
-            
+
             if not profile:
                 return {"error": "No active sketch profile. Create and close a sketch first"}
             # Get the models collection
@@ -163,9 +168,9 @@ class FeatureManager:
             # for direction="Normal".  Swap igRight ↔ igLeft on the Front plane so that
             # "Normal" → igLeft (+Y) and "Reverse" → igRight (-Y).
             # igSymmetric is left unchanged (symmetric extrudes are unaffected by plane).
-            if (
-                self.sketch_manager.get_active_plane_index() == 3
-                and dir_const in (DirectionConstants.igRight, DirectionConstants.igLeft)
+            if self.sketch_manager.get_active_plane_index() == 3 and dir_const in (
+                DirectionConstants.igRight,
+                DirectionConstants.igLeft,
             ):
                 dir_const = (
                     DirectionConstants.igLeft
@@ -185,7 +190,9 @@ class FeatureManager:
                 else:
                     # Try legacy first (SE 2024)
                     result, err = self._perform_feature_call(
-                        lambda: models.AddFiniteExtrudedProtrusion(1, (profile,), dir_const, distance),
+                        lambda: models.AddFiniteExtrudedProtrusion(
+                            1, (profile,), dir_const, distance
+                        ),
                         consumes_profiles=True,
                     )
                     # If legacy failed, try SE 2026 path with fresh profile from Sketches
@@ -195,12 +202,16 @@ class FeatureManager:
                             sketch = doc_sketches.Item(1)
                             sketch_profile = sketch.Profile
                             result, err = self._perform_feature_call(
-                                lambda: models.AddFiniteExtrudedProtrusion(1, (sketch_profile,), dir_const, distance),
+                                lambda: models.AddFiniteExtrudedProtrusion(
+                                    1, (sketch_profile,), dir_const, distance
+                                ),
                                 consumes_profiles=True,
                             )
                         except Exception as e2:
-                            err = {"error": f"SE 2026 fallback also failed: {e2}",
-                                   "traceback": traceback.format_exc()}
+                            err = {
+                                "error": f"SE 2026 fallback also failed: {e2}",
+                                "traceback": traceback.format_exc(),
+                            }
             else:
                 # For Cut and Intersect, use ExtrudedCutouts
                 if models.Count == 0:
@@ -210,7 +221,7 @@ class FeatureManager:
                         "debug_operation_eq_Add": operation == "Add",
                         "debug_profile": repr(type(profile)),
                         "debug_models_count": models.Count,
-                }
+                    }
                 model = models.Item(1)
                 cutouts = model.ExtrudedCutouts
                 result, err = self._perform_feature_call(
@@ -520,7 +531,7 @@ class FeatureManager:
             chamfers = model.Chamfers
             result, err = self._perform_feature_call(
                 lambda: chamfers.AddUnequalSetback(len(edge_list), edge_list, distance1, distance2),
-                consumes_profiles=False
+                consumes_profiles=False,
             )
             if err:
                 return err
@@ -578,7 +589,7 @@ class FeatureManager:
             chamfers = model.Chamfers
             result, err = self._perform_feature_call(
                 lambda: chamfers.AddEqualSetback(len(edge_list), edge_list, distance),
-                consumes_profiles=False
+                consumes_profiles=False,
             )
             if err:
                 return err
@@ -968,16 +979,20 @@ class FeatureManager:
 
             # Closing diameter line (top → bottom along the axis side)
             r = self.sketch_manager.draw_line(
-                center_x, center_y + radius,
-                center_x, center_y - radius,
+                center_x,
+                center_y + radius,
+                center_x,
+                center_y - radius,
             )
             if "error" in r:
                 return r
 
             # Construction axis along the diameter (bottom → top)
             r = self.sketch_manager.set_axis_of_revolution(
-                center_x, center_y - radius,
-                center_x, center_y + radius,
+                center_x,
+                center_y - radius,
+                center_x,
+                center_y + radius,
             )
             if "error" in r:
                 return r
@@ -1834,7 +1849,9 @@ class FeatureManager:
             models = doc.Models
 
             # AddBody
-            result, err = self._perform_feature_call(lambda: models.AddBody(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddBody(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2028,7 +2045,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddAutoSimplify(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddAutoSimplify(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2042,7 +2061,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddSimplifyEnclosure(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddSimplifyEnclosure(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2056,7 +2077,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddSimplifyDuplicate(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddSimplifyDuplicate(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2070,7 +2093,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddLocalSimplifyEnclosure(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddLocalSimplifyEnclosure(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2468,7 +2493,10 @@ class FeatureManager:
                 "type": "extruded_cutout_through_all",
                 "direction": direction,
             }
-            if direction in ("Normal", "Reverse") and self.sketch_manager.get_active_plane_index() == 3:
+            if (
+                direction in ("Normal", "Reverse")
+                and self.sketch_manager.get_active_plane_index() == 3
+            ):
                 _world_dir = "world -Y" if direction == "Normal" else "world +Y"
                 response["warning"] = (
                     f"Front plane cutout used direction='{direction}' ({_world_dir} only). "
@@ -2833,7 +2861,9 @@ class FeatureManager:
             normal_side = DirectionConstants.igRight
 
             result, err = self._perform_feature_call(
-                lambda: ref_planes.AddNormalToCurveAtDistance(profile, distance, ignore_natural, normal_side),
+                lambda: ref_planes.AddNormalToCurveAtDistance(
+                    profile, distance, ignore_natural, normal_side
+                ),
                 consumes_profiles=False,
             )
             if err:
@@ -2937,7 +2967,12 @@ class FeatureManager:
 
             result, err = self._perform_feature_call(
                 lambda: ref_planes.AddNormalToCurveAtDistanceAlongCurve(
-                    profile, distance_along, ignore_natural, normal_side, pivot_plane, pivot_end_const
+                    profile,
+                    distance_along,
+                    ignore_natural,
+                    normal_side,
+                    pivot_plane,
+                    pivot_end_const,
                 ),
                 consumes_profiles=False,
             )
@@ -3441,9 +3476,7 @@ class FeatureManager:
 
             # AddBaseTabWithMultipleProfiles
             result, err = self._perform_feature_call(
-                lambda: models.AddBaseTabWithMultipleProfiles(
-                    1, (profile,), thickness
-                ),
+                lambda: models.AddBaseTabWithMultipleProfiles(1, (profile,), thickness),
                 consumes_profiles=True,
             )
             if err:
@@ -4235,7 +4268,9 @@ class FeatureManager:
                 edge_list.append(face_edges.Item(ei))
 
             chamfers = model.Chamfers
-            _feature = chamfers.AddUnequalSetback(face, len(edge_list), edge_list, distance1, distance2)
+            _feature = chamfers.AddUnequalSetback(
+                face, len(edge_list), edge_list, distance1, distance2
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -4295,7 +4330,9 @@ class FeatureManager:
 
             chamfers = model.Chamfers
             angle_rad = math.radians(angle)
-            _feature = chamfers.AddSetbackAngle(face, len(edge_list), edge_list, distance, angle_rad)
+            _feature = chamfers.AddSetbackAngle(
+                face, len(edge_list), edge_list, distance, angle_rad
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -5444,16 +5481,20 @@ class FeatureManager:
 
             # Closing diameter line (top → bottom along the axis side)
             r = self.sketch_manager.draw_line(
-                center_x, center_y + radius,
-                center_x, center_y - radius,
+                center_x,
+                center_y + radius,
+                center_x,
+                center_y - radius,
             )
             if "error" in r:
                 return r
 
             # Construction axis along the diameter (bottom → top)
             r = self.sketch_manager.set_axis_of_revolution(
-                center_x, center_y - radius,
-                center_x, center_y + radius,
+                center_x,
+                center_y - radius,
+                center_x,
+                center_y + radius,
             )
             if "error" in r:
                 return r
@@ -5574,7 +5615,10 @@ class FeatureManager:
                 "type": "extruded_cutout_through_next",
                 "direction": direction,
             }
-            if direction in ("Normal", "Reverse") and self.sketch_manager.get_active_plane_index() == 3:
+            if (
+                direction in ("Normal", "Reverse")
+                and self.sketch_manager.get_active_plane_index() == 3
+            ):
                 _world_dir = "world -Y" if direction == "Normal" else "world +Y"
                 response["warning"] = (
                     f"Front plane cutout used direction='{direction}' ({_world_dir} only). "
@@ -9040,7 +9084,9 @@ class FeatureManager:
             side_const = side_map.get(side, DirectionConstants.igRight)
 
             flanges = model.Flanges
-            _feature = flanges.AddFlangeByFace(edge, ref_face, side_const, flange_length, None, bend_radius)
+            _feature = flanges.AddFlangeByFace(
+                edge, ref_face, side_const, flange_length, None, bend_radius
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -9095,7 +9141,9 @@ class FeatureManager:
             flanges = model.Flanges
             # AddByBendDeductionOrBendAllowance(pLocatedEdge, FlangeSide, FlangeLength,
             #   vtKeyPointOrTangentFace, vtKeyPointFlags, ...)
-            _feature = flanges.AddByBendDeductionOrBendAllowance(edge, side_const, flange_length, None, 0)
+            _feature = flanges.AddByBendDeductionOrBendAllowance(
+                edge, side_const, flange_length, None, 0
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -12500,9 +12548,7 @@ class FeatureManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def recognize_and_create_patterns(
-        self, tolerance: float = 0.001
-    ) -> dict[str, Any]:
+    def recognize_and_create_patterns(self, tolerance: float = 0.001) -> dict[str, Any]:
         """
         Auto-recognize and create patterns from existing geometry.
 
@@ -12571,9 +12617,7 @@ class FeatureManager:
                 profiles = all_profiles
 
             if len(profiles) < 2:
-                return {
-                    "error": f"Loft requires at least 2 profiles, got {len(profiles)}."
-                }
+                return {"error": f"Loft requires at least 2 profiles, got {len(profiles)}."}
 
             v_profiles, v_types, v_origins = self._make_loft_variant_arrays(profiles)
 
@@ -12584,8 +12628,7 @@ class FeatureManager:
             for idx in guide_edge_indices:
                 if idx < 0 or idx >= edges.Count:
                     return {
-                        "error": f"Invalid guide_edge_index {idx}. "
-                        f"Body has {edges.Count} edges."
+                        "error": f"Invalid guide_edge_index {idx}. Body has {edges.Count} edges."
                     }
                 guide_edges.append(edges.Item(idx + 1))
 
@@ -12764,5 +12807,715 @@ class FeatureManager:
                     }
 
             return {"error": f"Configuration '{name}' not found"}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # ADVANCED SURFACE MODELING (Tier 2)
+    # =================================================================
+
+    def _get_face_by_index(self, face_index: int) -> tuple[Any, Any, Any, dict[str, Any] | None]:
+        """Helper to get a face by 0-based index from the first model body.
+
+        Returns (model, body, face, error_dict).
+        If error_dict is not None, the caller should return it immediately.
+        """
+        doc = self.doc_manager.get_active_document()
+        models = doc.Models
+
+        if models.Count == 0:
+            return None, None, None, {"error": "No base feature exists"}
+
+        model = models.Item(1)
+        body = model.Body
+        faces = body.Faces(FaceQueryConstants.igQueryAll)
+
+        if faces.Count == 0:
+            return None, None, None, {"error": "No faces found on body"}
+
+        if face_index < 0 or face_index >= faces.Count:
+            return (
+                None,
+                None,
+                None,
+                {
+                    "error": f"Invalid face_index: {face_index}. "
+                    f"Body has {faces.Count} faces (0-{faces.Count - 1})."
+                },
+            )
+
+        face = faces.Item(face_index + 1)  # COM is 1-based
+        return model, body, face, None
+
+    def create_bluesurf(
+        self,
+        num_cross_sections: int = 0,
+        num_guide_curves: int = 0,
+    ) -> dict[str, Any]:
+        """
+        Create a BlueSurf (multi-section bounded surface).
+
+        This is the primary surfacing tool. It creates a surface that passes
+        through multiple cross-section profiles and optionally follows guide
+        curves. Uses accumulated profiles from sketch_manager.
+
+        The workflow is:
+        1. Create and close 2+ sketch profiles on different planes
+        2. Call create_bluesurf()
+
+        Guide curves (if any) should be the last profiles in the accumulator.
+
+        Args:
+            num_cross_sections: Number of cross-section profiles (0 = use all
+                accumulated profiles as cross-sections)
+            num_guide_curves: Number of guide curves (taken from the end of
+                accumulated profiles). Default 0 (no guide curves).
+
+        Returns:
+            Dict with status and surface info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No base feature exists. Create a base feature first."}
+
+            all_profiles = self.sketch_manager.get_accumulated_profiles()
+
+            if num_cross_sections == 0:
+                num_cross_sections = len(all_profiles) - num_guide_curves
+
+            if num_cross_sections < 2:
+                return {
+                    "error": f"BlueSurf requires at least 2 cross-section profiles, "
+                    f"got {num_cross_sections}. Accumulate more profiles."
+                }
+
+            total_needed = num_cross_sections + num_guide_curves
+            if len(all_profiles) < total_needed:
+                return {
+                    "error": f"Need {total_needed} profiles ({num_cross_sections} "
+                    f"cross-sections + {num_guide_curves} guide curves), "
+                    f"but only {len(all_profiles)} accumulated."
+                }
+
+            cross_sections = all_profiles[:num_cross_sections]
+            guide_curves = (
+                all_profiles[num_cross_sections : num_cross_sections + num_guide_curves]
+                if num_guide_curves > 0
+                else []
+            )
+
+            v_sections = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, cross_sections)
+
+            model = models.Item(1)
+            bluesurfs = model.BlueSurfs
+
+            if num_guide_curves > 0:
+                v_guides = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, guide_curves)
+                _feature = bluesurfs.Add(
+                    num_cross_sections,
+                    v_sections,
+                    num_guide_curves,
+                    v_guides,
+                )
+            else:
+                _feature = bluesurfs.Add(
+                    num_cross_sections,
+                    v_sections,
+                    0,
+                    None,
+                )
+
+            if _feature is None:
+                return {"error": "BlueSurf creation failed: COM returned None"}
+
+            self.sketch_manager.clear_accumulated_profiles()
+
+            return {
+                "status": "created",
+                "type": "bluesurf",
+                "num_cross_sections": num_cross_sections,
+                "num_guide_curves": num_guide_curves,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def extend_surface(
+        self,
+        face_index: int,
+        edge_index: int,
+        distance: float,
+        extent_type: str = "Natural",
+    ) -> dict[str, Any]:
+        """
+        Extend a surface by a specified distance and type.
+
+        Extends the edge of a surface face outward using the specified
+        extension method.
+
+        Args:
+            face_index: 0-based index of the face to extend from
+            edge_index: 0-based index of the edge on that face to extend
+            distance: Extension distance in meters
+            extent_type: Extension type - one of 'Natural', 'Linear',
+                'TangentContinuous', 'CurvatureContinuous', 'Reflective',
+                'CurvatureContinuous2'. Default 'Natural'.
+
+        Returns:
+            Dict with status and surface info
+        """
+        try:
+            model, body, face, err = self._get_face_by_index(face_index)
+            if err:
+                return err
+
+            face_edges = face.Edges
+            if edge_index < 0 or edge_index >= face_edges.Count:
+                return {
+                    "error": f"Invalid edge_index: {edge_index}. "
+                    f"Face has {face_edges.Count} edges (0-{face_edges.Count - 1})."
+                }
+            edge = face_edges.Item(edge_index + 1)
+
+            _ESC = ExtendSurfaceExtentTypeConstants
+            extent_type_map = {
+                "Natural": _ESC.igESNatural,
+                "Linear": _ESC.igESLinear,
+                "TangentContinuous": _ESC.igESLinearTangentContinuous,
+                "CurvatureContinuous": _ESC.igESLinearCurvatureContinuous,
+                "Reflective": _ESC.igESReflective,
+                "CurvatureContinuous2": _ESC.igESCurvatureContinuous,
+            }
+            extent_const = extent_type_map.get(extent_type, _ESC.igESNatural)
+
+            extend_surfaces = model.ExtendSurfaces
+            _feature = extend_surfaces.Add(
+                face,
+                edge,
+                distance,
+                extent_const,
+            )
+            if _feature is None:
+                return {"error": "ExtendSurface creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "extend_surface",
+                "face_index": face_index,
+                "edge_index": edge_index,
+                "distance": distance,
+                "extent_type": extent_type,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def trim_surface(
+        self,
+        face_index: int,
+        trim_face_index: int,
+        side: str = "Left",
+    ) -> dict[str, Any]:
+        """
+        Trim a surface by another surface or curve.
+
+        Cuts away a portion of one surface using another surface as the
+        cutting tool.
+
+        Args:
+            face_index: 0-based index of the face to trim
+            trim_face_index: 0-based index of the trimming face/surface
+            side: Which side to keep - 'Left' or 'Right'. Default 'Left'.
+
+        Returns:
+            Dict with status and surface info
+        """
+        try:
+            model, body, face, err = self._get_face_by_index(face_index)
+            if err:
+                return err
+
+            _, _, trim_face, err2 = self._get_face_by_index(trim_face_index)
+            if err2:
+                return err2
+
+            side_map = {
+                "Left": TrimSurfaceAreaSideConstants.igTSLeft,
+                "Right": TrimSurfaceAreaSideConstants.igTSRight,
+            }
+            side_const = side_map.get(side, TrimSurfaceAreaSideConstants.igTSLeft)
+
+            trim_surfaces = model.TrimSurfaces
+            _feature = trim_surfaces.Add(
+                face,
+                trim_face,
+                side_const,
+            )
+            if _feature is None:
+                return {"error": "TrimSurface creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "trim_surface",
+                "face_index": face_index,
+                "trim_face_index": trim_face_index,
+                "side": side,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def offset_surface(
+        self,
+        face_index: int,
+        distance: float,
+    ) -> dict[str, Any]:
+        """
+        Offset a surface by a specified distance.
+
+        Creates a new surface that is offset from the specified face by
+        a given distance along the face normal. Positive distance offsets
+        outward; negative offsets inward.
+
+        Args:
+            face_index: 0-based index of the face to offset
+            distance: Offset distance in meters (positive = outward,
+                negative = inward)
+
+        Returns:
+            Dict with status and surface info
+        """
+        try:
+            model, body, face, err = self._get_face_by_index(face_index)
+            if err:
+                return err
+
+            offset_surfaces = model.OffsetSurfaces
+            _feature = offset_surfaces.Add(
+                face,
+                distance,
+            )
+            if _feature is None:
+                return {"error": "OffsetSurface creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "offset_surface",
+                "face_index": face_index,
+                "distance": distance,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def copy_surface(
+        self,
+        face_index: int,
+        external_boundary: str = "Copy",
+        internal_boundary: str = "Copy",
+    ) -> dict[str, Any]:
+        """
+        Extract/copy a face as a construction surface.
+
+        Creates a copy of an existing face as a standalone surface body.
+        Useful for creating construction geometry from existing solid faces.
+
+        Args:
+            face_index: 0-based index of the face to copy
+            external_boundary: 'Copy' to keep external boundaries,
+                'Remove' to remove them. Default 'Copy'.
+            internal_boundary: 'Copy' to keep internal boundaries (holes),
+                'Remove' to remove them. Default 'Copy'.
+
+        Returns:
+            Dict with status and surface info
+        """
+        try:
+            model, body, face, err = self._get_face_by_index(face_index)
+            if err:
+                return err
+
+            _ExtC = CopySurfaceExternalBoundaryConstants
+            _IntC = CopySurfaceInternalBoundaryConstants
+            ext_map = {
+                "Copy": _ExtC.igCopySurfaceCopyExternalBoundaries,
+                "Remove": _ExtC.igCopySurfaceRemoveExternalBoundaries,
+            }
+            int_map = {
+                "Copy": _IntC.igCopySurfaceCopyInternalBoundaries,
+                "Remove": _IntC.igCopySurfaceRemoveInternalBoundaries,
+            }
+            ext_const = ext_map.get(
+                external_boundary,
+                _ExtC.igCopySurfaceCopyExternalBoundaries,
+            )
+            int_const = int_map.get(
+                internal_boundary,
+                _IntC.igCopySurfaceCopyInternalBoundaries,
+            )
+
+            copy_surfaces = model.CopySurfaces
+            _feature = copy_surfaces.Add(
+                face,
+                ext_const,
+                int_const,
+            )
+            if _feature is None:
+                return {"error": "CopySurface creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "copy_surface",
+                "face_index": face_index,
+                "external_boundary": external_boundary,
+                "internal_boundary": internal_boundary,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def stitch_surfaces(
+        self,
+        face_indices: list[int],
+        tolerance: float = 0.0001,
+    ) -> dict[str, Any]:
+        """
+        Join/stitch multiple surfaces into a closed solid or sheet body.
+
+        Stitches multiple surface faces together. If the surfaces form a
+        closed volume, the result is a solid body. Otherwise, the result
+        is a sheet body.
+
+        Args:
+            face_indices: List of 0-based face indices to stitch together.
+                At least 2 faces required.
+            tolerance: Stitching tolerance in meters (maximum gap between
+                edges to bridge). Default 0.0001 (0.1 mm).
+
+        Returns:
+            Dict with status and stitch info
+        """
+        try:
+            if len(face_indices) < 2:
+                return {
+                    "error": f"At least 2 faces required for stitching, got {len(face_indices)}."
+                }
+
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No base feature exists"}
+
+            model = models.Item(1)
+            body = model.Body
+            faces = body.Faces(FaceQueryConstants.igQueryAll)
+
+            face_objects = []
+            for idx in face_indices:
+                if idx < 0 or idx >= faces.Count:
+                    return {
+                        "error": f"Invalid face_index: {idx}. "
+                        f"Body has {faces.Count} faces (0-{faces.Count - 1})."
+                    }
+                face_objects.append(faces.Item(idx + 1))
+
+            v_faces = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, face_objects)
+
+            stitch_surfaces = model.StitchSurfaces
+            _feature = stitch_surfaces.Add(
+                len(face_objects),
+                v_faces,
+                tolerance,
+            )
+            if _feature is None:
+                return {"error": "StitchSurfaces creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "stitch_surfaces",
+                "face_indices": face_indices,
+                "num_faces": len(face_indices),
+                "tolerance": tolerance,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def replace_face(
+        self,
+        face_index: int,
+        replacement_face_index: int,
+    ) -> dict[str, Any]:
+        """
+        Replace a face on a solid body with another surface.
+
+        Swaps a face on the solid body with a different surface. The
+        replacement surface must overlap or extend beyond the original face.
+
+        Args:
+            face_index: 0-based index of the face to replace
+            replacement_face_index: 0-based index of the replacement surface face
+
+        Returns:
+            Dict with status and face replacement info
+        """
+        try:
+            model, body, face, err = self._get_face_by_index(face_index)
+            if err:
+                return err
+
+            _, _, replacement_face, err2 = self._get_face_by_index(replacement_face_index)
+            if err2:
+                return err2
+
+            replace_faces = model.ReplaceFaces
+            _feature = replace_faces.Add(
+                face,
+                replacement_face,
+            )
+            if _feature is None:
+                return {"error": "ReplaceFace creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "replace_face",
+                "face_index": face_index,
+                "replacement_face_index": replacement_face_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def intersect_surfaces(
+        self,
+        face_index1: int,
+        face_index2: int,
+    ) -> dict[str, Any]:
+        """
+        Create a surface-surface intersection feature.
+
+        Computes the intersection between two surfaces. This can produce
+        curves or surfaces depending on the intersection geometry.
+
+        Args:
+            face_index1: 0-based index of the first surface face
+            face_index2: 0-based index of the second surface face
+
+        Returns:
+            Dict with status and intersection info
+        """
+        try:
+            model, body, face1, err = self._get_face_by_index(face_index1)
+            if err:
+                return err
+
+            _, _, face2, err2 = self._get_face_by_index(face_index2)
+            if err2:
+                return err2
+
+            intersect_surfs = model.IntersectSurfaces
+            _feature = intersect_surfs.Add(
+                face1,
+                face2,
+            )
+            if _feature is None:
+                return {"error": "IntersectSurfaces creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "intersect_surfaces",
+                "face_index1": face_index1,
+                "face_index2": face_index2,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def surface_by_boundary(
+        self,
+        edge_indices: list[int],
+    ) -> dict[str, Any]:
+        """
+        Fill a bounded region with a surface.
+
+        Creates a surface patch that fills a region defined by boundary edges.
+        The edges must form a closed loop.
+
+        Args:
+            edge_indices: List of 0-based edge indices forming the boundary.
+                Must form a closed loop.
+
+        Returns:
+            Dict with status and surface info
+        """
+        try:
+            if len(edge_indices) < 1:
+                return {"error": "At least 1 edge required for boundary surface."}
+
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No base feature exists"}
+
+            model = models.Item(1)
+            body = model.Body
+            edges = body.Edges(FaceQueryConstants.igQueryAll)
+
+            edge_objects = []
+            for idx in edge_indices:
+                if idx < 0 or idx >= edges.Count:
+                    return {
+                        "error": f"Invalid edge_index: {idx}. "
+                        f"Body has {edges.Count} edges (0-{edges.Count - 1})."
+                    }
+                edge_objects.append(edges.Item(idx + 1))
+
+            v_edges = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_DISPATCH, edge_objects)
+
+            surf_by_boundaries = model.SurfaceByBoundaries
+            _feature = surf_by_boundaries.Add(
+                len(edge_objects),
+                v_edges,
+            )
+            if _feature is None:
+                return {"error": "SurfaceByBoundary creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "surface_by_boundary",
+                "edge_indices": edge_indices,
+                "num_edges": len(edge_indices),
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def split_face(
+        self,
+        face_index: int,
+        split_face_index: int,
+    ) -> dict[str, Any]:
+        """
+        Split a face on a body using another face or surface.
+
+        Divides a face into two or more faces using a splitting surface.
+        The splitting surface must fully cross the target face.
+
+        Args:
+            face_index: 0-based index of the face to split
+            split_face_index: 0-based index of the face/surface to split with
+
+        Returns:
+            Dict with status and split info
+        """
+        try:
+            model, body, face, err = self._get_face_by_index(face_index)
+            if err:
+                return err
+
+            _, _, split_face, err2 = self._get_face_by_index(split_face_index)
+            if err2:
+                return err2
+
+            split_faces = model.SplitFaces
+            _feature = split_faces.Add(
+                face,
+                split_face,
+            )
+            if _feature is None:
+                return {"error": "SplitFace creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "split_face",
+                "face_index": face_index,
+                "split_face_index": split_face_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def mid_surface(
+        self,
+        face_index1: int,
+        face_index2: int,
+    ) -> dict[str, Any]:
+        """
+        Extract a mid-surface between two opposing faces.
+
+        Creates a surface midway between two faces. This is primarily used
+        for FEA (Finite Element Analysis) thin-wall simplification, where
+        a 3D solid is reduced to a 2D shell representation.
+
+        Args:
+            face_index1: 0-based index of the first face
+            face_index2: 0-based index of the second (opposing) face
+
+        Returns:
+            Dict with status and mid-surface info
+        """
+        try:
+            model, body, face1, err = self._get_face_by_index(face_index1)
+            if err:
+                return err
+
+            _, _, face2, err2 = self._get_face_by_index(face_index2)
+            if err2:
+                return err2
+
+            mid_surfaces = model.MidSurfaces
+            _feature = mid_surfaces.Add(
+                face1,
+                face2,
+            )
+            if _feature is None:
+                return {"error": "MidSurface creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "mid_surface",
+                "face_index1": face_index1,
+                "face_index2": face_index2,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def intersection_curve(
+        self,
+        face_index1: int,
+        face_index2: int,
+    ) -> dict[str, Any]:
+        """
+        Create a curve from the intersection of two surfaces.
+
+        Computes the intersection curve where two surfaces meet. The
+        resulting curve can be used as a sketch element, guide curve,
+        or for other operations.
+
+        Args:
+            face_index1: 0-based index of the first surface face
+            face_index2: 0-based index of the second surface face
+
+        Returns:
+            Dict with status and curve info
+        """
+        try:
+            model, body, face1, err = self._get_face_by_index(face_index1)
+            if err:
+                return err
+
+            _, _, face2, err2 = self._get_face_by_index(face_index2)
+            if err2:
+                return err2
+
+            intersection_curves = model.IntersectionCurves
+            _feature = intersection_curves.Add(
+                face1,
+                face2,
+            )
+            if _feature is None:
+                return {"error": "IntersectionCurve creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "intersection_curve",
+                "face_index1": face_index1,
+                "face_index2": face_index2,
+            }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

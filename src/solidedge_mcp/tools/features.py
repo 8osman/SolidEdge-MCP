@@ -1703,6 +1703,178 @@ def delete_part_configuration(name: str) -> dict:
     return feature_manager.delete_part_configuration(name)
 
 
+# === Advanced Surface Modeling (Tier 2) ===
+
+
+def create_bluesurf(num_cross_sections: int = 0, num_guide_curves: int = 0) -> dict:
+    """Create a BlueSurf (multi-section bounded surface).
+
+    This is the primary surfacing tool. Creates a surface through multiple
+    cross-section profiles, optionally following guide curves.
+
+    Workflow: create and close 2+ sketch profiles on different planes, then
+    call this tool. Guide curves (if any) should be the last profiles in the
+    accumulator.
+
+    Args:
+        num_cross_sections: Number of cross-section profiles (0 = use all
+            accumulated profiles as cross-sections)
+        num_guide_curves: Number of guide curves (taken from the end of
+            accumulated profiles). Default 0.
+    """
+    return feature_manager.create_bluesurf(num_cross_sections, num_guide_curves)
+
+
+def extend_surface(
+    face_index: int,
+    edge_index: int,
+    distance: float,
+    extent_type: str = "Natural",
+) -> dict:
+    """Extend a surface edge outward by distance and type.
+
+    Args:
+        face_index: 0-based face index to extend from
+        edge_index: 0-based edge index on that face to extend
+        distance: Extension distance in meters
+        extent_type: 'Natural', 'Linear', 'TangentContinuous',
+            'CurvatureContinuous', 'Reflective', or 'CurvatureContinuous2'
+    """
+    return feature_manager.extend_surface(face_index, edge_index, distance, extent_type)
+
+
+def trim_surface(
+    face_index: int,
+    trim_face_index: int,
+    side: str = "Left",
+) -> dict:
+    """Trim a surface by another surface or curve.
+
+    Args:
+        face_index: 0-based index of the face to trim
+        trim_face_index: 0-based index of the trimming face/surface
+        side: Which side to keep - 'Left' or 'Right'. Default 'Left'.
+    """
+    return feature_manager.trim_surface(face_index, trim_face_index, side)
+
+
+def offset_surface(
+    face_index: int,
+    distance: float,
+) -> dict:
+    """Offset a surface by a distance along its normal.
+
+    Args:
+        face_index: 0-based index of the face to offset
+        distance: Offset distance in meters (positive = outward, negative = inward)
+    """
+    return feature_manager.offset_surface(face_index, distance)
+
+
+def copy_surface(
+    face_index: int,
+    external_boundary: str = "Copy",
+    internal_boundary: str = "Copy",
+) -> dict:
+    """Extract/copy a face as a construction surface.
+
+    Args:
+        face_index: 0-based index of the face to copy
+        external_boundary: 'Copy' or 'Remove' external boundaries
+        internal_boundary: 'Copy' or 'Remove' internal boundaries (holes)
+    """
+    return feature_manager.copy_surface(face_index, external_boundary, internal_boundary)
+
+
+def stitch_surfaces(
+    face_indices: list[int],
+    tolerance: float = 0.0001,
+) -> dict:
+    """Join/stitch multiple surfaces into a closed solid or sheet body.
+
+    Args:
+        face_indices: List of 0-based face indices to stitch (at least 2)
+        tolerance: Max gap to bridge in meters. Default 0.0001 (0.1 mm).
+    """
+    return feature_manager.stitch_surfaces(face_indices, tolerance)
+
+
+def replace_face(
+    face_index: int,
+    replacement_face_index: int,
+) -> dict:
+    """Swap a solid face with another surface.
+
+    Args:
+        face_index: 0-based index of the face to replace
+        replacement_face_index: 0-based index of the replacement surface
+    """
+    return feature_manager.replace_face(face_index, replacement_face_index)
+
+
+def intersect_surfaces(
+    face_index1: int,
+    face_index2: int,
+) -> dict:
+    """Compute a surface-surface intersection feature.
+
+    Args:
+        face_index1: 0-based index of the first surface face
+        face_index2: 0-based index of the second surface face
+    """
+    return feature_manager.intersect_surfaces(face_index1, face_index2)
+
+
+def surface_by_boundary(
+    edge_indices: list[int],
+) -> dict:
+    """Fill a bounded region with a surface.
+
+    Args:
+        edge_indices: List of 0-based edge indices forming a closed boundary loop
+    """
+    return feature_manager.surface_by_boundary(edge_indices)
+
+
+def split_face(
+    face_index: int,
+    split_face_index: int,
+) -> dict:
+    """Split a face on a body using another face or surface.
+
+    Args:
+        face_index: 0-based index of the face to split
+        split_face_index: 0-based index of the splitting surface
+    """
+    return feature_manager.split_face(face_index, split_face_index)
+
+
+def mid_surface(
+    face_index1: int,
+    face_index2: int,
+) -> dict:
+    """Extract a mid-surface between two opposing faces (for FEA).
+
+    Args:
+        face_index1: 0-based index of the first face
+        face_index2: 0-based index of the second (opposing) face
+    """
+    return feature_manager.mid_surface(face_index1, face_index2)
+
+
+def intersection_curve(
+    face_index1: int,
+    face_index2: int,
+) -> dict:
+    """Create a curve from the intersection of two surfaces.
+
+    Args:
+        face_index1: 0-based index of the first surface face
+        face_index2: 0-based index of the second surface face
+    """
+    return feature_manager.intersection_curve(face_index1, face_index2)
+
+
 # === Diagnostics ===
 
 
@@ -1974,5 +2146,18 @@ def register(mcp):
     mcp.tool()(add_part_configuration)
     mcp.tool()(apply_part_configuration)
     mcp.tool()(delete_part_configuration)
+    # Advanced Surface Modeling (12 tools)
+    mcp.tool()(create_bluesurf)
+    mcp.tool()(extend_surface)
+    mcp.tool()(trim_surface)
+    mcp.tool()(offset_surface)
+    mcp.tool()(copy_surface)
+    mcp.tool()(stitch_surfaces)
+    mcp.tool()(replace_face)
+    mcp.tool()(intersect_surfaces)
+    mcp.tool()(surface_by_boundary)
+    mcp.tool()(split_face)
+    mcp.tool()(mid_surface)
+    mcp.tool()(intersection_curve)
     # Diagnostics
     mcp.tool(name="diagnose_feature")(diagnose_feature_tool)
