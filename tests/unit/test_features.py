@@ -5911,3 +5911,210 @@ class TestCreateSlotSyncMultiBody:
         result = feature_mgr.create_slot_sync_multi_body(0.005, 0.01, "Reverse")
         assert result["status"] == "created"
         assert result["direction"] == "Reverse"
+
+
+# ============================================================================
+# FACE MOVE
+# ============================================================================
+
+
+class TestCreateFaceMove:
+    def test_success_default_normal(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        result = feature_mgr.create_face_move(0, 0.01)
+        assert result["status"] == "created"
+        assert result["type"] == "face_move"
+        assert result["face_index"] == 0
+        assert result["distance"] == 0.01
+        assert result["move_type"] == "Normal"
+        model.FaceMoves.Add.assert_called_once()
+
+    def test_success_edge_type(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        result = feature_mgr.create_face_move(0, 0.005, "Edge")
+        assert result["status"] == "created"
+        assert result["move_type"] == "Edge"
+        model.FaceMoves.Add.assert_called_once()
+
+    def test_no_base_feature(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.create_face_move(0, 0.01)
+        assert "error" in result
+        assert "No features" in result["error"]
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.create_face_move(99, 0.01)
+        assert "error" in result
+        assert "Invalid face index" in result["error"]
+
+    def test_negative_face_index(self, feature_mgr, managers):
+        result = feature_mgr.create_face_move(-1, 0.01)
+        assert "error" in result
+        assert "Invalid face index" in result["error"]
+
+    def test_invalid_move_type(self, feature_mgr, managers):
+        result = feature_mgr.create_face_move(0, 0.01, "InvalidType")
+        assert "error" in result
+        assert "Invalid move_type" in result["error"]
+
+    def test_com_returns_none(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.FaceMoves.Add.return_value = None
+        result = feature_mgr.create_face_move(0, 0.01)
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+    def test_negative_distance(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        result = feature_mgr.create_face_move(0, -0.005)
+        assert result["status"] == "created"
+        assert result["distance"] == -0.005
+
+
+# ============================================================================
+# FACE OFFSET
+# ============================================================================
+
+
+class TestCreateFaceOffset:
+    def test_success_default_type(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        result = feature_mgr.create_face_offset(0, 0.005)
+        assert result["status"] == "created"
+        assert result["type"] == "face_offset"
+        assert result["face_index"] == 0
+        assert result["distance"] == 0.005
+        assert result["offset_type"] == "SynchronousOffset"
+        model.FaceOffsets.Add.assert_called_once()
+
+    def test_success_offset_type(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        result = feature_mgr.create_face_offset(0, 0.01, "Offset")
+        assert result["status"] == "created"
+        assert result["offset_type"] == "Offset"
+        model.FaceOffsets.Add.assert_called_once()
+
+    def test_no_base_feature(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.create_face_offset(0, 0.005)
+        assert "error" in result
+        assert "No features" in result["error"]
+
+    def test_invalid_face_index(self, feature_mgr, managers):
+        result = feature_mgr.create_face_offset(99, 0.005)
+        assert "error" in result
+        assert "Invalid face index" in result["error"]
+
+    def test_negative_face_index(self, feature_mgr, managers):
+        result = feature_mgr.create_face_offset(-1, 0.005)
+        assert "error" in result
+        assert "Invalid face index" in result["error"]
+
+    def test_invalid_offset_type(self, feature_mgr, managers):
+        result = feature_mgr.create_face_offset(0, 0.005, "BadType")
+        assert "error" in result
+        assert "Invalid offset_type" in result["error"]
+
+    def test_com_returns_none(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        model.FaceOffsets.Add.return_value = None
+        result = feature_mgr.create_face_offset(0, 0.005)
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+    def test_negative_distance(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        result = feature_mgr.create_face_offset(0, -0.002)
+        assert result["status"] == "created"
+        assert result["distance"] == -0.002
+
+
+# ============================================================================
+# GET FACE MOVE INFO
+# ============================================================================
+
+
+class TestGetFaceMoveInfo:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        fm = MagicMock()
+        fm.Name = "FaceMove 1"
+        fm.MoveType = 2
+        fm.Distance = 0.01
+        fm.Status = 1
+        fm.ModelingModeType = 1
+        fm.RecreateBlends = True
+        face_moves = MagicMock()
+        face_moves.Count = 1
+        face_moves.Item.return_value = fm
+        model.FaceMoves = face_moves
+
+        result = feature_mgr.get_face_move_info("FaceMove 1")
+        assert result["status"] == "ok"
+        assert result["name"] == "FaceMove 1"
+        assert result["type"] == "face_move"
+        assert result["move_type_value"] == 2
+        assert result["distance"] == 0.01
+
+    def test_not_found(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        face_moves = MagicMock()
+        face_moves.Count = 0
+        model.FaceMoves = face_moves
+
+        result = feature_mgr.get_face_move_info("NonExistent")
+        assert "error" in result
+        assert "not found" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.get_face_move_info("FaceMove 1")
+        assert "error" in result
+        assert "No features" in result["error"]
+
+
+# ============================================================================
+# GET FACE OFFSET INFO
+# ============================================================================
+
+
+class TestGetFaceOffsetInfo:
+    def test_success(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        fo = MagicMock()
+        fo.Name = "FaceOffset 1"
+        fo.OffsetType = 1
+        fo.Distance = 0.005
+        fo.Status = 1
+        fo.ModelingModeType = 1
+        face_offsets = MagicMock()
+        face_offsets.Count = 1
+        face_offsets.Item.return_value = fo
+        model.FaceOffsets = face_offsets
+
+        result = feature_mgr.get_face_offset_info("FaceOffset 1")
+        assert result["status"] == "ok"
+        assert result["name"] == "FaceOffset 1"
+        assert result["type"] == "face_offset"
+        assert result["offset_type_value"] == 1
+        assert result["distance"] == 0.005
+
+    def test_not_found(self, feature_mgr, managers):
+        _, _, _, _, model, _ = managers
+        face_offsets = MagicMock()
+        face_offsets.Count = 0
+        model.FaceOffsets = face_offsets
+
+        result = feature_mgr.get_face_offset_info("NonExistent")
+        assert "error" in result
+        assert "not found" in result["error"]
+
+    def test_no_model(self, feature_mgr, managers):
+        _, _, _, models, _, _ = managers
+        models.Count = 0
+        result = feature_mgr.get_face_offset_info("FaceOffset 1")
+        assert "error" in result
+        assert "No features" in result["error"]

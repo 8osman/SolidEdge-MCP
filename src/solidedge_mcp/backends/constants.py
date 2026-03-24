@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -346,6 +346,40 @@ class FoldTypeConstants:
     igFoldDown = 2
     igFoldRight = 3
     igFoldLeft = 4
+
+
+class FaceMoveConstants:
+    """Face move type constants (from constant.tlb > FaceMoveConstants enum).
+
+    Used with FaceMoves.Add() to specify how the face is translated.
+    First 5 values verified from type library summary; values 5-12
+    follow the standard Solid Edge naming pattern.
+    """
+
+    igFaceMoveNone = 0
+    igFaceMoveAlong2PointVector = 1
+    igFaceMoveAlongFaceNormal = 2
+    igFaceMoveAlongEdge = 3
+    igFaceMoveInPlane = 4
+    igFaceMoveAlongRefPlaneNormal = 5
+    igFaceMoveAlongAxis = 6
+    igFaceMoveAlongLinearEdge = 7
+    igFaceMoveByDelta = 8
+    igFaceMoveAlongCylinderAxis = 9
+    igFaceMoveAlongRevolvedFaceAxis = 10
+    igFaceMoveByTransform = 11
+    igFaceMoveRecreateBlends = 12
+
+
+class FaceOffsetConstants:
+    """Face offset type constants (from constant.tlb > FaceOffsetConstants enum).
+
+    Used with FaceOffsets.Add() to specify the offset method.
+    """
+
+    igFaceOffsetNone = 0
+    igFaceOffsetBySynchronousOffset = 1
+    igFaceOffsetByOffset = 2
 
 
 class SaveAsConstants:

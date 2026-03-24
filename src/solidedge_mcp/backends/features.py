@@ -15,6 +15,8 @@ from .constants import (
     DirectionConstants,
     DraftSideConstants,
     ExtentTypeConstants,
+    FaceMoveConstants,
+    FaceOffsetConstants,
     FaceQueryConstants,
     FeatureOperationConstants,
     KeyPointExtentConstants,
@@ -68,7 +70,7 @@ class FeatureManager:
                         pass
                 return None, {
                     "error": "Feature operation failed - COM API returned None",
-                    "details": "The Solid Edge COM API did not create the feature."
+                    "details": "The Solid Edge COM API did not create the feature.",
                 }
 
             # Verify feature count increased if we were able to read it
@@ -83,7 +85,7 @@ class FeatureManager:
                                 pass
                         return None, {
                             "error": "Feature not added to model",
-                            "details": f"Feature count before: {feature_count_before}, after: {feature_count_after}."
+                            "details": f"Feature count before: {feature_count_before}, after: {feature_count_after}.",
                         }
                 except Exception:
                     pass
@@ -110,6 +112,7 @@ class FeatureManager:
         """
         try:
             from .query import QueryManager
+
             bbox_data = QueryManager(self.doc_manager).get_bounding_box()
             if "error" in bbox_data:
                 return
@@ -145,7 +148,7 @@ class FeatureManager:
         try:
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
-            
+
             if not profile:
                 return {"error": "No active sketch profile. Create and close a sketch first"}
             # Get the models collection
@@ -163,9 +166,9 @@ class FeatureManager:
             # for direction="Normal".  Swap igRight ↔ igLeft on the Front plane so that
             # "Normal" → igLeft (+Y) and "Reverse" → igRight (-Y).
             # igSymmetric is left unchanged (symmetric extrudes are unaffected by plane).
-            if (
-                self.sketch_manager.get_active_plane_index() == 3
-                and dir_const in (DirectionConstants.igRight, DirectionConstants.igLeft)
+            if self.sketch_manager.get_active_plane_index() == 3 and dir_const in (
+                DirectionConstants.igRight,
+                DirectionConstants.igLeft,
             ):
                 dir_const = (
                     DirectionConstants.igLeft
@@ -185,7 +188,9 @@ class FeatureManager:
                 else:
                     # Try legacy first (SE 2024)
                     result, err = self._perform_feature_call(
-                        lambda: models.AddFiniteExtrudedProtrusion(1, (profile,), dir_const, distance),
+                        lambda: models.AddFiniteExtrudedProtrusion(
+                            1, (profile,), dir_const, distance
+                        ),
                         consumes_profiles=True,
                     )
                     # If legacy failed, try SE 2026 path with fresh profile from Sketches
@@ -195,12 +200,16 @@ class FeatureManager:
                             sketch = doc_sketches.Item(1)
                             sketch_profile = sketch.Profile
                             result, err = self._perform_feature_call(
-                                lambda: models.AddFiniteExtrudedProtrusion(1, (sketch_profile,), dir_const, distance),
+                                lambda: models.AddFiniteExtrudedProtrusion(
+                                    1, (sketch_profile,), dir_const, distance
+                                ),
                                 consumes_profiles=True,
                             )
                         except Exception as e2:
-                            err = {"error": f"SE 2026 fallback also failed: {e2}",
-                                   "traceback": traceback.format_exc()}
+                            err = {
+                                "error": f"SE 2026 fallback also failed: {e2}",
+                                "traceback": traceback.format_exc(),
+                            }
             else:
                 # For Cut and Intersect, use ExtrudedCutouts
                 if models.Count == 0:
@@ -210,7 +219,7 @@ class FeatureManager:
                         "debug_operation_eq_Add": operation == "Add",
                         "debug_profile": repr(type(profile)),
                         "debug_models_count": models.Count,
-                }
+                    }
                 model = models.Item(1)
                 cutouts = model.ExtrudedCutouts
                 result, err = self._perform_feature_call(
@@ -520,7 +529,7 @@ class FeatureManager:
             chamfers = model.Chamfers
             result, err = self._perform_feature_call(
                 lambda: chamfers.AddUnequalSetback(len(edge_list), edge_list, distance1, distance2),
-                consumes_profiles=False
+                consumes_profiles=False,
             )
             if err:
                 return err
@@ -578,7 +587,7 @@ class FeatureManager:
             chamfers = model.Chamfers
             result, err = self._perform_feature_call(
                 lambda: chamfers.AddEqualSetback(len(edge_list), edge_list, distance),
-                consumes_profiles=False
+                consumes_profiles=False,
             )
             if err:
                 return err
@@ -968,16 +977,20 @@ class FeatureManager:
 
             # Closing diameter line (top → bottom along the axis side)
             r = self.sketch_manager.draw_line(
-                center_x, center_y + radius,
-                center_x, center_y - radius,
+                center_x,
+                center_y + radius,
+                center_x,
+                center_y - radius,
             )
             if "error" in r:
                 return r
 
             # Construction axis along the diameter (bottom → top)
             r = self.sketch_manager.set_axis_of_revolution(
-                center_x, center_y - radius,
-                center_x, center_y + radius,
+                center_x,
+                center_y - radius,
+                center_x,
+                center_y + radius,
             )
             if "error" in r:
                 return r
@@ -1834,7 +1847,9 @@ class FeatureManager:
             models = doc.Models
 
             # AddBody
-            result, err = self._perform_feature_call(lambda: models.AddBody(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddBody(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2028,7 +2043,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddAutoSimplify(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddAutoSimplify(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2042,7 +2059,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddSimplifyEnclosure(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddSimplifyEnclosure(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2056,7 +2075,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddSimplifyDuplicate(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddSimplifyDuplicate(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2070,7 +2091,9 @@ class FeatureManager:
             doc = self.doc_manager.get_active_document()
             models = doc.Models
 
-            result, err = self._perform_feature_call(lambda: models.AddLocalSimplifyEnclosure(), consumes_profiles=False)
+            result, err = self._perform_feature_call(
+                lambda: models.AddLocalSimplifyEnclosure(), consumes_profiles=False
+            )
             if err:
                 return err
 
@@ -2468,7 +2491,10 @@ class FeatureManager:
                 "type": "extruded_cutout_through_all",
                 "direction": direction,
             }
-            if direction in ("Normal", "Reverse") and self.sketch_manager.get_active_plane_index() == 3:
+            if (
+                direction in ("Normal", "Reverse")
+                and self.sketch_manager.get_active_plane_index() == 3
+            ):
                 _world_dir = "world -Y" if direction == "Normal" else "world +Y"
                 response["warning"] = (
                     f"Front plane cutout used direction='{direction}' ({_world_dir} only). "
@@ -2833,7 +2859,9 @@ class FeatureManager:
             normal_side = DirectionConstants.igRight
 
             result, err = self._perform_feature_call(
-                lambda: ref_planes.AddNormalToCurveAtDistance(profile, distance, ignore_natural, normal_side),
+                lambda: ref_planes.AddNormalToCurveAtDistance(
+                    profile, distance, ignore_natural, normal_side
+                ),
                 consumes_profiles=False,
             )
             if err:
@@ -2937,7 +2965,12 @@ class FeatureManager:
 
             result, err = self._perform_feature_call(
                 lambda: ref_planes.AddNormalToCurveAtDistanceAlongCurve(
-                    profile, distance_along, ignore_natural, normal_side, pivot_plane, pivot_end_const
+                    profile,
+                    distance_along,
+                    ignore_natural,
+                    normal_side,
+                    pivot_plane,
+                    pivot_end_const,
                 ),
                 consumes_profiles=False,
             )
@@ -3441,9 +3474,7 @@ class FeatureManager:
 
             # AddBaseTabWithMultipleProfiles
             result, err = self._perform_feature_call(
-                lambda: models.AddBaseTabWithMultipleProfiles(
-                    1, (profile,), thickness
-                ),
+                lambda: models.AddBaseTabWithMultipleProfiles(1, (profile,), thickness),
                 consumes_profiles=True,
             )
             if err:
@@ -4235,7 +4266,9 @@ class FeatureManager:
                 edge_list.append(face_edges.Item(ei))
 
             chamfers = model.Chamfers
-            _feature = chamfers.AddUnequalSetback(face, len(edge_list), edge_list, distance1, distance2)
+            _feature = chamfers.AddUnequalSetback(
+                face, len(edge_list), edge_list, distance1, distance2
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -4295,7 +4328,9 @@ class FeatureManager:
 
             chamfers = model.Chamfers
             angle_rad = math.radians(angle)
-            _feature = chamfers.AddSetbackAngle(face, len(edge_list), edge_list, distance, angle_rad)
+            _feature = chamfers.AddSetbackAngle(
+                face, len(edge_list), edge_list, distance, angle_rad
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -5444,16 +5479,20 @@ class FeatureManager:
 
             # Closing diameter line (top → bottom along the axis side)
             r = self.sketch_manager.draw_line(
-                center_x, center_y + radius,
-                center_x, center_y - radius,
+                center_x,
+                center_y + radius,
+                center_x,
+                center_y - radius,
             )
             if "error" in r:
                 return r
 
             # Construction axis along the diameter (bottom → top)
             r = self.sketch_manager.set_axis_of_revolution(
-                center_x, center_y - radius,
-                center_x, center_y + radius,
+                center_x,
+                center_y - radius,
+                center_x,
+                center_y + radius,
             )
             if "error" in r:
                 return r
@@ -5574,7 +5613,10 @@ class FeatureManager:
                 "type": "extruded_cutout_through_next",
                 "direction": direction,
             }
-            if direction in ("Normal", "Reverse") and self.sketch_manager.get_active_plane_index() == 3:
+            if (
+                direction in ("Normal", "Reverse")
+                and self.sketch_manager.get_active_plane_index() == 3
+            ):
                 _world_dir = "world -Y" if direction == "Normal" else "world +Y"
                 response["warning"] = (
                     f"Front plane cutout used direction='{direction}' ({_world_dir} only). "
@@ -9040,7 +9082,9 @@ class FeatureManager:
             side_const = side_map.get(side, DirectionConstants.igRight)
 
             flanges = model.Flanges
-            _feature = flanges.AddFlangeByFace(edge, ref_face, side_const, flange_length, None, bend_radius)
+            _feature = flanges.AddFlangeByFace(
+                edge, ref_face, side_const, flange_length, None, bend_radius
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -9095,7 +9139,9 @@ class FeatureManager:
             flanges = model.Flanges
             # AddByBendDeductionOrBendAllowance(pLocatedEdge, FlangeSide, FlangeLength,
             #   vtKeyPointOrTangentFace, vtKeyPointFlags, ...)
-            _feature = flanges.AddByBendDeductionOrBendAllowance(edge, side_const, flange_length, None, 0)
+            _feature = flanges.AddByBendDeductionOrBendAllowance(
+                edge, side_const, flange_length, None, 0
+            )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
 
@@ -12500,9 +12546,7 @@ class FeatureManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def recognize_and_create_patterns(
-        self, tolerance: float = 0.001
-    ) -> dict[str, Any]:
+    def recognize_and_create_patterns(self, tolerance: float = 0.001) -> dict[str, Any]:
         """
         Auto-recognize and create patterns from existing geometry.
 
@@ -12571,9 +12615,7 @@ class FeatureManager:
                 profiles = all_profiles
 
             if len(profiles) < 2:
-                return {
-                    "error": f"Loft requires at least 2 profiles, got {len(profiles)}."
-                }
+                return {"error": f"Loft requires at least 2 profiles, got {len(profiles)}."}
 
             v_profiles, v_types, v_origins = self._make_loft_variant_arrays(profiles)
 
@@ -12584,8 +12626,7 @@ class FeatureManager:
             for idx in guide_edge_indices:
                 if idx < 0 or idx >= edges.Count:
                     return {
-                        "error": f"Invalid guide_edge_index {idx}. "
-                        f"Body has {edges.Count} edges."
+                        "error": f"Invalid guide_edge_index {idx}. Body has {edges.Count} edges."
                     }
                 guide_edges.append(edges.Item(idx + 1))
 
@@ -12764,5 +12805,285 @@ class FeatureManager:
                     }
 
             return {"error": f"Configuration '{name}' not found"}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # ========================================================================
+    # FACE MOVE & FACE OFFSET (Synchronous Technology)
+    # ========================================================================
+
+    _FACE_MOVE_TYPE_MAP = {
+        "Normal": FaceMoveConstants.igFaceMoveAlongFaceNormal,
+        "Edge": FaceMoveConstants.igFaceMoveAlongEdge,
+        "LinearEdge": FaceMoveConstants.igFaceMoveAlongLinearEdge,
+        "2PointVector": FaceMoveConstants.igFaceMoveAlong2PointVector,
+        "InPlane": FaceMoveConstants.igFaceMoveInPlane,
+        "RefPlaneNormal": FaceMoveConstants.igFaceMoveAlongRefPlaneNormal,
+        "Axis": FaceMoveConstants.igFaceMoveAlongAxis,
+        "Delta": FaceMoveConstants.igFaceMoveByDelta,
+        "CylinderAxis": FaceMoveConstants.igFaceMoveAlongCylinderAxis,
+        "RevolvedFaceAxis": FaceMoveConstants.igFaceMoveAlongRevolvedFaceAxis,
+        "Transform": FaceMoveConstants.igFaceMoveByTransform,
+    }
+
+    _FACE_OFFSET_TYPE_MAP = {
+        "SynchronousOffset": FaceOffsetConstants.igFaceOffsetBySynchronousOffset,
+        "Offset": FaceOffsetConstants.igFaceOffsetByOffset,
+    }
+
+    def create_face_move(
+        self,
+        face_index: int,
+        distance: float,
+        move_type: str = "Normal",
+    ) -> dict[str, Any]:
+        """
+        Move a face by a distance using the specified move type.
+
+        Translates a face along a direction vector. This is a synchronous
+        technology operation -- it works on both ordered and synchronous
+        features, and is especially useful for editing imported geometry.
+
+        Args:
+            face_index: 0-based face index to move
+            distance: Distance to move the face (meters, signed for direction)
+            move_type: Movement method. One of:
+                "Normal" (default) - along face normal
+                "Edge" - along an edge direction
+                "LinearEdge" - along a linear edge
+                "2PointVector" - along a vector defined by two points
+                "InPlane" - within the face plane
+                "RefPlaneNormal" - along a reference plane normal
+                "Axis" - along an axis
+                "Delta" - by XYZ delta values
+                "CylinderAxis" - along a cylinder axis
+                "RevolvedFaceAxis" - along a revolved face axis
+                "Transform" - by a transformation matrix
+
+        Returns:
+            Dict with status and face move info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No features exist to move faces on"}
+
+            model = models.Item(1)
+            body = model.Body
+
+            faces = body.Faces(FaceQueryConstants.igQueryAll)
+            if face_index < 0 or face_index >= faces.Count:
+                return {"error": f"Invalid face index: {face_index}. Body has {faces.Count} faces."}
+
+            face = faces.Item(face_index + 1)
+
+            move_type_const = self._FACE_MOVE_TYPE_MAP.get(move_type)
+            if move_type_const is None:
+                return {
+                    "error": f"Invalid move_type: '{move_type}'. "
+                    f"Valid types: {list(self._FACE_MOVE_TYPE_MAP.keys())}"
+                }
+
+            face_moves = model.FaceMoves
+            # recreateBlends=1 follows the FaceRotates.Add pattern
+            _feature = face_moves.Add(
+                face,
+                move_type_const,
+                1,  # recreateBlends
+                distance,
+            )
+            if _feature is None:
+                return {"error": "Feature creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "face_move",
+                "face_index": face_index,
+                "move_type": move_type,
+                "distance": distance,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_face_offset(
+        self,
+        face_index: int,
+        distance: float,
+        offset_type: str = "SynchronousOffset",
+    ) -> dict[str, Any]:
+        """
+        Offset (resize) a face inward or outward by a distance.
+
+        Moves all points on a face perpendicular to the face surface
+        by the specified distance. Positive values offset outward,
+        negative values offset inward.
+
+        Args:
+            face_index: 0-based face index to offset
+            distance: Offset distance in meters (positive=outward, negative=inward)
+            offset_type: Offset method. One of:
+                "SynchronousOffset" (default) - synchronous offset
+                "Offset" - standard offset
+
+        Returns:
+            Dict with status and face offset info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No features exist to offset faces on"}
+
+            model = models.Item(1)
+            body = model.Body
+
+            faces = body.Faces(FaceQueryConstants.igQueryAll)
+            if face_index < 0 or face_index >= faces.Count:
+                return {"error": f"Invalid face index: {face_index}. Body has {faces.Count} faces."}
+
+            face = faces.Item(face_index + 1)
+
+            offset_type_const = self._FACE_OFFSET_TYPE_MAP.get(offset_type)
+            if offset_type_const is None:
+                return {
+                    "error": f"Invalid offset_type: '{offset_type}'. "
+                    f"Valid types: {list(self._FACE_OFFSET_TYPE_MAP.keys())}"
+                }
+
+            face_offsets = model.FaceOffsets
+            _feature = face_offsets.Add(face, offset_type_const, distance)
+            if _feature is None:
+                return {"error": "Feature creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "face_offset",
+                "face_index": face_index,
+                "offset_type": offset_type,
+                "distance": distance,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_face_move_info(self, feature_name: str) -> dict[str, Any]:
+        """
+        Query properties of a FaceMove feature.
+
+        Retrieves the move type, distance, direction, and other
+        properties from an existing face move feature.
+
+        Args:
+            feature_name: Name of the FaceMove feature to query
+
+        Returns:
+            Dict with feature properties including move type, distance,
+            status, and related geometry info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No features exist"}
+
+            model = models.Item(1)
+            face_moves = model.FaceMoves
+
+            feature = None
+            for i in range(1, face_moves.Count + 1):
+                fm = face_moves.Item(i)
+                if hasattr(fm, "Name") and fm.Name == feature_name:
+                    feature = fm
+                    break
+
+            if feature is None:
+                return {
+                    "error": f"FaceMove feature '{feature_name}' not found",
+                    "available_count": face_moves.Count,
+                }
+
+            info = {
+                "status": "ok",
+                "name": feature_name,
+                "type": "face_move",
+            }
+
+            # Read available properties with error tolerance
+            prop_map = {
+                "MoveType": "move_type_value",
+                "Distance": "distance",
+                "Status": "feature_status",
+                "ModelingModeType": "modeling_mode_type",
+                "RecreateBlends": "recreate_blends",
+            }
+            for prop, key in prop_map.items():
+                try:
+                    info[key] = getattr(feature, prop, None)
+                except Exception:
+                    info[key] = None
+
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_face_offset_info(self, feature_name: str) -> dict[str, Any]:
+        """
+        Query properties of a FaceOffset feature.
+
+        Retrieves the offset type, distance, and other properties
+        from an existing face offset feature.
+
+        Args:
+            feature_name: Name of the FaceOffset feature to query
+
+        Returns:
+            Dict with feature properties including offset type, distance,
+            status, and related geometry info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+
+            if models.Count == 0:
+                return {"error": "No features exist"}
+
+            model = models.Item(1)
+            face_offsets = model.FaceOffsets
+
+            feature = None
+            for i in range(1, face_offsets.Count + 1):
+                fo = face_offsets.Item(i)
+                if hasattr(fo, "Name") and fo.Name == feature_name:
+                    feature = fo
+                    break
+
+            if feature is None:
+                return {
+                    "error": f"FaceOffset feature '{feature_name}' not found",
+                    "available_count": face_offsets.Count,
+                }
+
+            info = {
+                "status": "ok",
+                "name": feature_name,
+                "type": "face_offset",
+            }
+
+            prop_map = {
+                "OffsetType": "offset_type_value",
+                "Distance": "distance",
+                "Status": "feature_status",
+                "ModelingModeType": "modeling_mode_type",
+            }
+            for prop, key in prop_map.items():
+                try:
+                    info[key] = getattr(feature, prop, None)
+                except Exception:
+                    info[key] = None
+
+            return info
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

@@ -570,6 +570,55 @@ def create_face_rotate_by_edge(face_index: int, edge_index: int, angle: float) -
     return feature_manager.create_face_rotate_by_edge(face_index, edge_index, angle)
 
 
+def create_face_move(
+    face_index: int,
+    distance: float,
+    move_type: str = "Normal",
+) -> dict:
+    """Move a face by a distance along a specified direction.
+
+    Translates a face using synchronous technology. Works on both ordered
+    and synchronous features, and is especially useful for editing imported
+    geometry.
+
+    Args:
+        face_index: 0-based face index to move
+        distance: Distance to move (meters, signed for direction)
+        move_type: Movement method - "Normal", "Edge", "LinearEdge",
+            "2PointVector", "InPlane", "RefPlaneNormal", "Axis", "Delta",
+            "CylinderAxis", "RevolvedFaceAxis", or "Transform"
+    """
+    return feature_manager.create_face_move(face_index, distance, move_type)
+
+
+def create_face_offset(
+    face_index: int,
+    distance: float,
+    offset_type: str = "SynchronousOffset",
+) -> dict:
+    """Offset (resize) a face inward or outward by a distance.
+
+    Moves all points on a face perpendicular to the surface. Positive
+    values offset outward, negative values offset inward.
+
+    Args:
+        face_index: 0-based face index to offset
+        distance: Offset distance in meters (positive=outward, negative=inward)
+        offset_type: "SynchronousOffset" (default) or "Offset"
+    """
+    return feature_manager.create_face_offset(face_index, distance, offset_type)
+
+
+def get_face_move_info(feature_name: str) -> dict:
+    """Query properties of a FaceMove feature by name."""
+    return feature_manager.get_face_move_info(feature_name)
+
+
+def get_face_offset_info(feature_name: str) -> dict:
+    """Query properties of a FaceOffset feature by name."""
+    return feature_manager.get_face_offset_info(feature_name)
+
+
 # === Reference Planes ===
 
 
@@ -1806,6 +1855,10 @@ def register(mcp):
     mcp.tool()(delete_faces)
     mcp.tool()(create_face_rotate_by_points)
     mcp.tool()(create_face_rotate_by_edge)
+    mcp.tool()(create_face_move)
+    mcp.tool()(create_face_offset)
+    mcp.tool()(get_face_move_info)
+    mcp.tool()(get_face_offset_info)
     # Reference Planes
     mcp.tool()(create_ref_plane_by_offset)
     mcp.tool()(create_ref_plane_by_angle)
