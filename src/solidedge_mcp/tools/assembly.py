@@ -277,6 +277,84 @@ def assembly_add_gear_relation(
     return assembly_manager.add_gear_relation(occurrence1_index, occurrence2_index, ratio1, ratio2)
 
 
+def assembly_add_center_plane(
+    occurrence1_index: int,
+    occurrence2_index: int,
+) -> dict:
+    """Add a center plane constraint between two components.
+
+    Creates a plane centered between two planar faces.
+    """
+    return assembly_manager.add_center_plane_constraint(occurrence1_index, occurrence2_index)
+
+
+def assembly_add_axial_with_offset(
+    occurrence1_index: int,
+    occurrence2_index: int,
+    offset: float = 0.0,
+) -> dict:
+    """Add an axial relation with parallel offset (for bolt/pin placement). Offset in meters."""
+    return assembly_manager.add_axial_with_offset_constraint(
+        occurrence1_index, occurrence2_index, offset
+    )
+
+
+def assembly_add_rigid_set(
+    occurrence_indices: list[int],
+) -> dict:
+    """Lock multiple parts together as a rigid set. Provide list of 0-based occurrence indices."""
+    return assembly_manager.add_rigid_set_constraint(occurrence_indices)
+
+
+def assembly_add_barrel_cam(
+    occurrence1_index: int,
+    occurrence2_index: int,
+) -> dict:
+    """Add a barrel cam constraint (follower along cylindrical cam surface)."""
+    return assembly_manager.add_barrel_cam_constraint(occurrence1_index, occurrence2_index)
+
+
+def assembly_add_planar_cam(
+    occurrence1_index: int,
+    occurrence2_index: int,
+) -> dict:
+    """Add a planar cam constraint (follower along planar cam profile)."""
+    return assembly_manager.add_planar_cam_constraint(occurrence1_index, occurrence2_index)
+
+
+def assembly_add_path(
+    occurrence1_index: int,
+    occurrence2_index: int,
+) -> dict:
+    """Add a path constraint (movement along edge path of another component)."""
+    return assembly_manager.add_path_constraint(occurrence1_index, occurrence2_index)
+
+
+def assembly_add_point_inferred(
+    occurrence1_index: int,
+    occurrence2_index: int,
+) -> dict:
+    """Add a simplified point connection with inferred geometry."""
+    return assembly_manager.add_point_inferred_constraint(occurrence1_index, occurrence2_index)
+
+
+def assembly_set_relation_range(
+    relation_index: int,
+    ranged_offset: bool | None = None,
+    ranged_angle: bool | None = None,
+    range_high: float | None = None,
+    range_low: float | None = None,
+) -> dict:
+    """Set range properties on a constraint (RangedOffset/Angle, RangeHigh/Low).
+
+    Allows a relation to move within a range instead of being fixed.
+    Offset values in meters, angle values in degrees.
+    """
+    return assembly_manager.set_relation_range(
+        relation_index, ranged_offset, ranged_angle, range_high, range_low
+    )
+
+
 def assembly_get_relation_offset(relation_index: int) -> dict:
     """Get the offset value from a planar relation (0-based index)."""
     return assembly_manager.get_relation_offset(relation_index)
@@ -700,10 +778,17 @@ def assembly_create_hole_pattern(
         through_all: If True, drill through all components
     """
     return assembly_manager.create_assembly_hole_pattern(
-        x_count, x_spacing, y_count, y_spacing,
-        depth, circle_radius,
-        center_x, center_y, plane_index,
-        direction, through_all,
+        x_count,
+        x_spacing,
+        y_count,
+        y_spacing,
+        depth,
+        circle_radius,
+        center_x,
+        center_y,
+        plane_index,
+        direction,
+        through_all,
     )
 
 
@@ -783,6 +868,15 @@ def register(mcp):
     mcp.tool()(assembly_add_point_relation)
     mcp.tool()(assembly_add_tangent_relation)
     mcp.tool()(assembly_add_gear_relation)
+    # Tier 2: Additional assembly constraint types (8 tools)
+    mcp.tool()(assembly_add_center_plane)
+    mcp.tool()(assembly_add_axial_with_offset)
+    mcp.tool()(assembly_add_rigid_set)
+    mcp.tool()(assembly_add_barrel_cam)
+    mcp.tool()(assembly_add_planar_cam)
+    mcp.tool()(assembly_add_path)
+    mcp.tool()(assembly_add_point_inferred)
+    mcp.tool()(assembly_set_relation_range)
     mcp.tool()(assembly_get_relation_offset)
     mcp.tool()(assembly_set_relation_offset)
     mcp.tool()(assembly_get_relation_angle)

@@ -3057,12 +3057,14 @@ class AssemblyManager:
                     pass
                 if is_active:
                     active_name = name
-                result.append({
-                    "index": i - 1,
-                    "name": name,
-                    "type": cfg_type,
-                    "active": is_active,
-                })
+                result.append(
+                    {
+                        "index": i - 1,
+                        "name": name,
+                        "type": cfg_type,
+                        "active": is_active,
+                    }
+                )
 
             return {
                 "status": "ok",
@@ -3073,9 +3075,7 @@ class AssemblyManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def add_configuration(
-        self, name: str, config_type: int = 0
-    ) -> dict[str, Any]:
+    def add_configuration(self, name: str, config_type: int = 0) -> dict[str, Any]:
         """
         Add a new assembly configuration.
 
@@ -3334,7 +3334,9 @@ class AssemblyManager:
             for candidate in ["AssemblyPatterns", "AssemblyMirrors"]:
                 try:
                     coll = getattr(doc, candidate)
-                    add_methods = [m for m in dir(coll) if m.startswith("Add") and not m.startswith("_")]
+                    add_methods = [
+                        m for m in dir(coll) if m.startswith("Add") and not m.startswith("_")
+                    ]
                     doc_level[candidate] = {"add_methods": add_methods}
                 except Exception:
                     doc_level[candidate] = {"error": "not available"}
@@ -3377,15 +3379,9 @@ class AssemblyManager:
                 "extruded_cutouts_typeinfo": _dump_add_typeinfo(
                     asm_features.AssemblyFeaturesExtrudedCutouts
                 ),
-                "holes_typeinfo": _dump_add_typeinfo(
-                    asm_features.AssemblyFeaturesHoles
-                ),
-                "patterns_typeinfo": _dump_add_typeinfo(
-                    asm_features.AssemblyFeaturesPatterns
-                ),
-                "mirrors_typeinfo": _dump_add_typeinfo(
-                    asm_features.AssemblyFeaturesMirrors
-                ),
+                "holes_typeinfo": _dump_add_typeinfo(asm_features.AssemblyFeaturesHoles),
+                "patterns_typeinfo": _dump_add_typeinfo(asm_features.AssemblyFeaturesPatterns),
+                "mirrors_typeinfo": _dump_add_typeinfo(asm_features.AssemblyFeaturesMirrors),
             }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
@@ -3421,8 +3417,7 @@ class AssemblyManager:
                 return f"valid={valid} / Name={n!r}"
 
             cache_validation_detail = {
-                k: _cache_detail(v)
-                for k, v in self._asm_feature_cache.items()
+                k: _cache_detail(v) for k, v in self._asm_feature_cache.items()
             }
 
             # Raw object for type introspection — works even when stale.
@@ -3437,9 +3432,7 @@ class AssemblyManager:
                         feature_type_info[attr] = getattr(raw_feature, attr)
                     except Exception as e:
                         feature_type_info[attr] = f"error:{type(e).__name__}:{e}"
-                feature_type_info["dir"] = [
-                    a for a in dir(raw_feature) if not a.startswith("_")
-                ]
+                feature_type_info["dir"] = [a for a in dir(raw_feature) if not a.startswith("_")]
             else:
                 feature_type_info["note"] = (
                     f"Feature '{feature_names[0] if feature_names else '?'}' "
@@ -3493,7 +3486,8 @@ class AssemblyManager:
 
             # ── doc-level inspection ──────────────────────────────────────────
             doc_edit_methods = sorted(
-                a for a in dir(doc)
+                a
+                for a in dir(doc)
                 if any(kw in a.lower() for kw in ("undo", "begin", "edit", "mode"))
                 and not a.startswith("_")
             )
@@ -3532,9 +3526,7 @@ class AssemblyManager:
             attempts: dict[str, Any] = {}
 
             if feature is None:
-                attempts["_skipped"] = (
-                    f"No live feature COM reference: {feature_lookup_error}"
-                )
+                attempts["_skipped"] = f"No live feature COM reference: {feature_lookup_error}"
             else:
                 # 1–3: PatternType 0/1/2 with Profile=None
                 for pt in (0, 1, 2):
@@ -3551,14 +3543,10 @@ class AssemblyManager:
                     attempts["pt0_profile_sketch"] = {"skipped": "no accumulated sketch profile"}
 
                 # 5: pass single COM object instead of tuple
-                attempts["single_com_no_tuple"] = try_add(
-                    "single_no_tuple", 1, feature, None, 0
-                )
+                attempts["single_com_no_tuple"] = try_add("single_no_tuple", 1, feature, None, 0)
 
                 # 6: NumberOfFeatures=0, empty array — does the error change?
-                attempts["num_features_0_empty"] = try_add(
-                    "empty", 0, (), None, 0
-                )
+                attempts["num_features_0_empty"] = try_add("empty", 0, (), None, 0)
 
                 # 7: PatternType 0/1/2 with Points2d profile built on AsmRefPlanes
                 #    (profile is End()ed / consumed before the call)
@@ -3621,9 +3609,7 @@ class AssemblyManager:
             edit_mode_attempts: dict[str, Any] = {}
 
             if feature is None:
-                edit_mode_attempts["_skipped"] = (
-                    f"No live feature: {feature_lookup_error}"
-                )
+                edit_mode_attempts["_skipped"] = f"No live feature: {feature_lookup_error}"
             else:
                 for mode_name in ("EditAssembly", "ModelingInAssembly", "BeginCachedSolve"):
                     mode_result: dict[str, Any] = {}
@@ -3637,8 +3623,12 @@ class AssemblyManager:
                         f"after_{mode_name}", len(features), feature_tuple, None, 0
                     )
 
-                    for exit_name in ("EndEditAssembly", "EndModelingInAssembly",
-                                      "EndCachedSolve", "EndEdit"):
+                    for exit_name in (
+                        "EndEditAssembly",
+                        "EndModelingInAssembly",
+                        "EndCachedSolve",
+                        "EndEdit",
+                    ):
                         try:
                             getattr(doc, exit_name)()
                             mode_result["mode_exit"] = exit_name
@@ -3665,9 +3655,7 @@ class AssemblyManager:
             try:
                 am = doc.AssemblyModel
                 assembly_model_probe["am_type"] = type(am).__name__
-                assembly_model_probe["am_dir"] = [
-                    a for a in dir(am) if not a.startswith("_")
-                ]
+                assembly_model_probe["am_dir"] = [a for a in dir(am) if not a.startswith("_")]
 
                 # ── check Holes.Count on AssemblyModel ───────────────────────
                 try:
@@ -3700,8 +3688,16 @@ class AssemblyManager:
                         #   Angle, PatternType, Options)
                         try:
                             r = am_pats.AddByRectangular(
-                                1, (raw_feature,), _rp,
-                                2, 2, 0.025, 0.025, 0.0, 0, 0,
+                                1,
+                                (raw_feature,),
+                                _rp,
+                                2,
+                                2,
+                                0.025,
+                                0.025,
+                                0.0,
+                                0,
+                                0,
                             )
                             _name = None
                             try:
@@ -3709,24 +3705,30 @@ class AssemblyManager:
                             except Exception:
                                 pass
                             assembly_model_probe["am_patterns_add_rectangular"] = {
-                                "result": "success", "name": _name,
+                                "result": "success",
+                                "name": _name,
                             }
                             try:
                                 doc.Undo()
                             except Exception:
                                 pass
                         except Exception as ae:
-                            assembly_model_probe["am_patterns_add_rectangular"] = {
-                                "error": str(ae)
-                            }
+                            assembly_model_probe["am_patterns_add_rectangular"] = {"error": str(ae)}
 
                         # AddByCircular(NumberOfFeatures, FeatureArray,
                         #   RefPlane, Count, Angle, AxisPlane,
                         #   PatternType, Options, Fill)
                         try:
                             r = am_pats.AddByCircular(
-                                1, (raw_feature,), _rp,
-                                4, 90.0, None, 0, 0, False,
+                                1,
+                                (raw_feature,),
+                                _rp,
+                                4,
+                                90.0,
+                                None,
+                                0,
+                                0,
+                                False,
                             )
                             _name = None
                             try:
@@ -3734,16 +3736,15 @@ class AssemblyManager:
                             except Exception:
                                 pass
                             assembly_model_probe["am_patterns_add_circular"] = {
-                                "result": "success", "name": _name,
+                                "result": "success",
+                                "name": _name,
                             }
                             try:
                                 doc.Undo()
                             except Exception:
                                 pass
                         except Exception as ae:
-                            assembly_model_probe["am_patterns_add_circular"] = {
-                                "error": str(ae)
-                            }
+                            assembly_model_probe["am_patterns_add_circular"] = {"error": str(ae)}
                     else:
                         assembly_model_probe["am_patterns_add_rectangular"] = {
                             "skipped": "no raw_feature in cache"
@@ -3779,16 +3780,15 @@ class AssemblyManager:
                             except Exception:
                                 pass
                             assembly_model_probe["am_mirrorcopies_add"] = {
-                                "result": "success", "name": name_r,
+                                "result": "success",
+                                "name": name_r,
                             }
                             try:
                                 doc.Undo()
                             except Exception:
                                 pass
                         except Exception as me:
-                            assembly_model_probe["am_mirrorcopies_add"] = {
-                                "error": str(me)
-                            }
+                            assembly_model_probe["am_mirrorcopies_add"] = {"error": str(me)}
                     else:
                         assembly_model_probe["am_mirrorcopies_add"] = {
                             "skipped": "no raw_feature in cache"
@@ -3798,9 +3798,7 @@ class AssemblyManager:
 
                 # ── cross-check: asm_features Holes count vs am.Holes count ──
                 try:
-                    af_holes_count = (
-                        asm_features.AssemblyFeaturesHoles.Count
-                    )
+                    af_holes_count = asm_features.AssemblyFeaturesHoles.Count
                     assembly_model_probe["af_holes_count"] = af_holes_count
                 except Exception as e:
                     assembly_model_probe["af_holes_count_error"] = str(e)
@@ -3870,22 +3868,24 @@ class AssemblyManager:
             if direction == "Reverse":
                 dir_const = DirectionConstants.igLeft
 
-            extent = ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            extent = (
+                ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            )
 
             cutouts = asm_features.AssemblyFeaturesExtrudedCutouts
             _feature = cutouts.Add(
-                len(scope_parts),   # nNumScopeParts
-                scope_parts,        # pScopeParts
-                1,                  # nNumProfiles
-                (profile,),         # pProfiles
-                extent,             # ExtentType
-                dir_const,          # pExtentSide
-                dir_const,          # profileSide
-                depth,              # pdDistance
-                None,               # pKeyPoint
-                None,               # pKeyPointFlags
-                None,               # pFromSurfOrPlane
-                None,               # pToSurfOrPlane
+                len(scope_parts),  # nNumScopeParts
+                scope_parts,  # pScopeParts
+                1,  # nNumProfiles
+                (profile,),  # pProfiles
+                extent,  # ExtentType
+                dir_const,  # pExtentSide
+                dir_const,  # profileSide
+                depth,  # pdDistance
+                None,  # pKeyPoint
+                None,  # pKeyPointFlags
+                None,  # pFromSurfOrPlane
+                None,  # pToSurfOrPlane
             )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
@@ -4001,7 +4001,9 @@ class AssemblyManager:
             if direction == "Reverse":
                 dir_const = DirectionConstants.igLeft
 
-            extent = ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            extent = (
+                ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            )
 
             holes = asm_features.AssemblyFeaturesHoles
             # Real signature (12 params, differs from ExtrudedCutouts):
@@ -4011,18 +4013,18 @@ class AssemblyManager:
             # pHoledata is a hole definition object; passing None to test
             # whether SE accepts a plain circular profile via pProfiles alone.
             _feature = holes.Add(
-                len(scope_parts),   # nNumScopeParts
-                scope_parts,        # pScopeParts
-                1,                  # nNumProfiles
-                (profile,),         # pProfiles
-                dir_const,          # pExtentSide
-                None,               # pHoledata (None = rely on pProfiles)
-                extent,             # ExtentType
-                depth,              # pHoleDepth
-                None,               # pFromSurfOrPlane
-                None,               # pToSurfOrPlane
-                None,               # pKeyPoint
-                None,               # pKeyPointFlags
+                len(scope_parts),  # nNumScopeParts
+                scope_parts,  # pScopeParts
+                1,  # nNumProfiles
+                (profile,),  # pProfiles
+                dir_const,  # pExtentSide
+                None,  # pHoledata (None = rely on pProfiles)
+                extent,  # ExtentType
+                depth,  # pHoleDepth
+                None,  # pFromSurfOrPlane
+                None,  # pToSurfOrPlane
+                None,  # pKeyPoint
+                None,  # pKeyPointFlags
             )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
@@ -4043,8 +4045,16 @@ class AssemblyManager:
                 # AddByRectangular — 2×2 grid at 25 mm spacing
                 try:
                     _pr = _am.Patterns.AddByRectangular(
-                        1, (_feature,), _rp,
-                        2, 2, 0.025, 0.025, 0.0, 0, 0,
+                        1,
+                        (_feature,),
+                        _rp,
+                        2,
+                        2,
+                        0.025,
+                        0.025,
+                        0.0,
+                        0,
+                        0,
                     )
                     _live_probe["AddByRectangular"] = "SUCCESS: " + str(type(_pr))
                     try:
@@ -4057,8 +4067,15 @@ class AssemblyManager:
                 # AddByCircular — 4 instances, 90° each
                 try:
                     _pc = _am.Patterns.AddByCircular(
-                        1, (_feature,), _rp,
-                        4, 90.0, None, 0, 0, False,
+                        1,
+                        (_feature,),
+                        _rp,
+                        4,
+                        90.0,
+                        None,
+                        0,
+                        0,
+                        False,
                     )
                     _live_probe["AddByCircular"] = "SUCCESS: " + str(type(_pc))
                     try:
@@ -4160,8 +4177,7 @@ class AssemblyManager:
             if direction == "Reverse":
                 dir_const = DirectionConstants.igLeft
             extent = (
-                ExtentTypeConstants.igThroughAll if through_all
-                else ExtentTypeConstants.igFinite
+                ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
             )
 
             try:
@@ -4184,16 +4200,28 @@ class AssemblyManager:
                         prof.End(0)
 
                         _feat = holes.Add(
-                            len(scope_parts), scope_parts,
-                            1, (prof,),
-                            dir_const, None, extent, depth,
-                            None, None, None, None,
+                            len(scope_parts),
+                            scope_parts,
+                            1,
+                            (prof,),
+                            dir_const,
+                            None,
+                            extent,
+                            depth,
+                            None,
+                            None,
+                            None,
+                            None,
                         )
                         if _feat is None:
-                            errors.append({
-                                "grid": [xi, yi], "cx": cx, "cy": cy,
-                                "error": "COM returned None",
-                            })
+                            errors.append(
+                                {
+                                    "grid": [xi, yi],
+                                    "cx": cx,
+                                    "cy": cy,
+                                    "error": "COM returned None",
+                                }
+                            )
                         else:
                             _fname = getattr(_feat, "Name", None)
                             if _fname:
@@ -4203,10 +4231,14 @@ class AssemblyManager:
                             else:
                                 created.append(f"hole_{xi}_{yi}")
                     except Exception as he:
-                        errors.append({
-                            "grid": [xi, yi], "cx": cx, "cy": cy,
-                            "error": str(he),
-                        })
+                        errors.append(
+                            {
+                                "grid": [xi, yi],
+                                "cx": cx,
+                                "cy": cy,
+                                "error": str(he),
+                            }
+                        )
                     finally:
                         if ps is not None:
                             try:
@@ -4272,18 +4304,18 @@ class AssemblyManager:
 
             cutouts = asm_features.AssemblyFeaturesRevolvedCutouts
             _feature = cutouts.Add(
-                len(scope_parts),           # nNumScopeParts
-                scope_parts,                # pScopeParts
-                1,                          # nNumProfiles
-                (profile,),                 # pProfiles
+                len(scope_parts),  # nNumScopeParts
+                scope_parts,  # pScopeParts
+                1,  # nNumProfiles
+                (profile,),  # pProfiles
                 ExtentTypeConstants.igFinite,  # ExtentType
-                dir_const,                  # pExtentSide
-                dir_const,                  # profileSide
-                angle_rad,                  # pdAngle
-                None,                       # pKeyPoint
-                None,                       # pKeyPointFlags
-                None,                       # pFromSurfOrPlane
-                None,                       # pToSurfOrPlane
+                dir_const,  # pExtentSide
+                dir_const,  # profileSide
+                angle_rad,  # pdAngle
+                None,  # pKeyPoint
+                None,  # pKeyPointFlags
+                None,  # pFromSurfOrPlane
+                None,  # pToSurfOrPlane
             )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
@@ -4365,13 +4397,16 @@ class AssemblyManager:
     def _validate_com_object(obj) -> bool:
         """Return True if the COM object is still alive (not stale)."""
         import logging as _logging
+
         try:
             _ = obj.Name
             return True
         except Exception as e:
             _logging.warning(
                 "COM validation failed: %s: %s  (obj type=%s)",
-                type(e).__name__, e, type(obj).__name__,
+                type(e).__name__,
+                e,
+                type(obj).__name__,
             )
             return False
 
@@ -4453,12 +4488,10 @@ class AssemblyManager:
             # 3. never_found: name has never been seen
             truly_stale = [n for n in not_found if n in stale]
             from_prev_session = [
-                n for n in not_found
-                if n not in stale and n in self._persistent_feature_names
+                n for n in not_found if n not in stale and n in self._persistent_feature_names
             ]
             never_found = [
-                n for n in not_found
-                if n not in stale and n not in self._persistent_feature_names
+                n for n in not_found if n not in stale and n not in self._persistent_feature_names
             ]
             available = sorted(found.keys() | name_map.keys())
             parts = []
@@ -4475,9 +4508,7 @@ class AssemblyManager:
                     "COM reference."
                 )
             if never_found:
-                parts.append(
-                    f"Feature(s) {never_found} not found. Available: {available}"
-                )
+                parts.append(f"Feature(s) {never_found} not found. Available: {available}")
             raise RuntimeError("  ".join(parts))
 
         return result
@@ -4618,23 +4649,23 @@ class AssemblyManager:
 
             # Prune stale cache entries before building _cached.
             stale_keys = [
-                n for n, obj in self._asm_feature_cache.items()
+                n
+                for n, obj in self._asm_feature_cache.items()
                 if not self._validate_com_object(obj)
             ]
             for k in stale_keys:
                 del self._asm_feature_cache[k]
 
             # Features created this session but not enumerable via collections.
-            unlisted = sorted(
-                n for n in self._asm_feature_cache if n not in listed_names
-            )
+            unlisted = sorted(n for n in self._asm_feature_cache if n not in listed_names)
             if unlisted:
                 result["_cached"] = unlisted
 
             # Features known from a previous server session (name persisted on
             # disk) but for which we have no live COM reference right now.
             prev_session = sorted(
-                n for n in self._persistent_feature_names
+                n
+                for n in self._persistent_feature_names
                 if n not in listed_names and n not in self._asm_feature_cache
             )
             if prev_session:
@@ -4801,6 +4832,215 @@ class AssemblyManager:
                 "members_added": len(added),
                 "members": added,
                 "total_groups": groups_collection.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # ------------------------------------------------------------------
+    # Tier 2 — Additional assembly constraint types
+    # ------------------------------------------------------------------
+
+    def _add_two_occ_relation(
+        self,
+        com_method_name: str,
+        relation_type: str,
+        occurrence1_index: int,
+        occurrence2_index: int,
+        extra_args: tuple = (),
+        extra_result: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Shared helper for two-occurrence Relations3d.AddXxx() calls.
+
+        Validates occurrences, calls the named COM method, and returns a
+        standard result dict.  Used by center_plane, barrel_cam, planar_cam,
+        path, point_inferred, and axial_with_offset constraints.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            occ1, occ2, err = self._validate_occurrences(doc, occurrence1_index, occurrence2_index)
+            if err:
+                return err
+
+            relations = doc.Relations3d
+            com_method = getattr(relations, com_method_name)
+            _feature = com_method(occ1, occ2, *extra_args)
+            if _feature is None:
+                return {"error": "Constraint creation failed: COM returned None"}
+
+            result: dict[str, Any] = {
+                "status": "created",
+                "relation_type": relation_type,
+                "occurrence1_index": occurrence1_index,
+                "occurrence2_index": occurrence2_index,
+            }
+            if extra_result:
+                result.update(extra_result)
+            return result
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_center_plane_constraint(
+        self, occurrence1_index: int, occurrence2_index: int
+    ) -> dict[str, Any]:
+        """Add a center plane constraint between two assembly components.
+
+        Uses Relations3d.AddCenterPlane(Occ1, Occ2).
+        """
+        return self._add_two_occ_relation(
+            "AddCenterPlane", "CenterPlane", occurrence1_index, occurrence2_index
+        )
+
+    def add_axial_with_offset_constraint(
+        self, occurrence1_index: int, occurrence2_index: int, offset: float = 0.0
+    ) -> dict[str, Any]:
+        """Add an axial relation with parallel offset (for bolt/pin placement).
+
+        Uses Relations3d.AddAxialWithParallelOffset(Occ1, Occ2, Offset).
+        """
+        return self._add_two_occ_relation(
+            "AddAxialWithParallelOffset",
+            "AxialWithParallelOffset",
+            occurrence1_index,
+            occurrence2_index,
+            extra_args=(offset,),
+            extra_result={"offset": offset},
+        )
+
+    def add_rigid_set_constraint(
+        self,
+        occurrence_indices: list[int],
+    ) -> dict[str, Any]:
+        """Lock multiple parts together rigidly as a set.
+
+        Uses Relations3d.AddRigidSet(OccurrenceArray).
+        """
+        try:
+            if len(occurrence_indices) < 2:
+                return {"error": "At least 2 occurrences are required for a rigid set"}
+
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "Relations3d"):
+                return {"error": "Active document is not an assembly"}
+
+            occurrences = doc.Occurrences
+            occ_objects = []
+            for idx in occurrence_indices:
+                if idx < 0 or idx >= occurrences.Count:
+                    return {"error": f"Invalid occurrence index: {idx}. Count: {occurrences.Count}"}
+                occ_objects.append(occurrences.Item(idx + 1))
+
+            relations = doc.Relations3d
+            _feature = relations.AddRigidSet(occ_objects)
+            if _feature is None:
+                return {"error": "Constraint creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "relation_type": "RigidSet",
+                "occurrence_indices": occurrence_indices,
+                "count": len(occurrence_indices),
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_barrel_cam_constraint(
+        self, occurrence1_index: int, occurrence2_index: int
+    ) -> dict[str, Any]:
+        """Add a barrel cam constraint (follower along cylindrical cam).
+
+        Uses Relations3d.AddBarrelCam(Occ1, Occ2).
+        """
+        return self._add_two_occ_relation(
+            "AddBarrelCam", "BarrelCam", occurrence1_index, occurrence2_index
+        )
+
+    def add_planar_cam_constraint(
+        self, occurrence1_index: int, occurrence2_index: int
+    ) -> dict[str, Any]:
+        """Add a planar cam constraint (follower along planar cam profile).
+
+        Uses Relations3d.AddPlanarCam(Occ1, Occ2).
+        """
+        return self._add_two_occ_relation(
+            "AddPlanarCam", "PlanarCam", occurrence1_index, occurrence2_index
+        )
+
+    def add_path_constraint(self, occurrence1_index: int, occurrence2_index: int) -> dict[str, Any]:
+        """Add a path constraint (movement along edge path).
+
+        Uses Relations3d.AddPath(Occ1, Occ2).
+        """
+        return self._add_two_occ_relation("AddPath", "Path", occurrence1_index, occurrence2_index)
+
+    def add_point_inferred_constraint(
+        self, occurrence1_index: int, occurrence2_index: int
+    ) -> dict[str, Any]:
+        """Add a simplified point connection with inferred geometry.
+
+        Uses Relations3d.AddPointWithInferredGeometry(Occ1, Occ2).
+        """
+        return self._add_two_occ_relation(
+            "AddPointWithInferredGeometry", "PointInferred", occurrence1_index, occurrence2_index
+        )
+
+    def set_relation_range(
+        self,
+        relation_index: int,
+        ranged_offset: bool | None = None,
+        ranged_angle: bool | None = None,
+        range_high: float | None = None,
+        range_low: float | None = None,
+    ) -> dict[str, Any]:
+        """
+        Set range properties on an assembly constraint.
+
+        Allows a relation to move within a high/low range rather than
+        being locked at a fixed value. Applicable to planar (offset
+        range), angular (angle range), and similar relation types.
+
+        Args:
+            relation_index: 0-based index into Relations3d collection
+            ranged_offset: If True, enable ranged offset mode
+            ranged_angle: If True, enable ranged angle mode
+            range_high: Upper limit of the range (meters for offset,
+                degrees for angle -- converted to radians internally)
+            range_low: Lower limit of the range (meters for offset,
+                degrees for angle -- converted to radians internally)
+
+        Returns:
+            Dict with status and updated properties
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            rel, err = self._validate_relation_index(doc, relation_index)
+            if err:
+                return err
+
+            updated = {}
+
+            if ranged_offset is not None:
+                rel.RangedOffset = ranged_offset
+                updated["ranged_offset"] = ranged_offset
+
+            if ranged_angle is not None:
+                rel.RangedAngle = ranged_angle
+                updated["ranged_angle"] = ranged_angle
+
+            if range_high is not None:
+                rel.RangeHigh = range_high
+                updated["range_high"] = range_high
+
+            if range_low is not None:
+                rel.RangeLow = range_low
+                updated["range_low"] = range_low
+
+            if not updated:
+                return {"error": "No range properties specified to set"}
+
+            return {
+                "status": "updated",
+                "relation_index": relation_index,
+                **updated,
             }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

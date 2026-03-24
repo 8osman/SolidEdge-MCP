@@ -2381,3 +2381,455 @@ class TestCreateAssemblyGroup:
         result = am.create_assembly_group("Empty", [])
         assert result["status"] == "created"
         assert result["members_added"] == 0
+
+
+# ============================================================================
+# ADD CENTER PLANE CONSTRAINT
+# ============================================================================
+
+
+class TestAddCenterPlaneConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_center_plane_constraint(0, 1)
+        assert result["status"] == "created"
+        assert result["relation_type"] == "CenterPlane"
+        assert result["occurrence1_index"] == 0
+        assert result["occurrence2_index"] == 1
+        relations.AddCenterPlane.assert_called_once_with(occ1, occ2)
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_center_plane_constraint(0, 1)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 1
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_center_plane_constraint(0, 5)
+        assert "error" in result
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        relations.AddCenterPlane.return_value = None
+        doc.Relations3d = relations
+
+        result = am.add_center_plane_constraint(0, 1)
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+
+# ============================================================================
+# ADD AXIAL WITH OFFSET CONSTRAINT
+# ============================================================================
+
+
+class TestAddAxialWithOffsetConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_axial_with_offset_constraint(0, 1, 0.05)
+        assert result["status"] == "created"
+        assert result["relation_type"] == "AxialWithParallelOffset"
+        assert result["offset"] == 0.05
+        relations.AddAxialWithParallelOffset.assert_called_once_with(occ1, occ2, 0.05)
+
+    def test_default_offset(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_axial_with_offset_constraint(0, 1)
+        assert result["status"] == "created"
+        assert result["offset"] == 0.0
+        relations.AddAxialWithParallelOffset.assert_called_once_with(occ1, occ2, 0.0)
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_axial_with_offset_constraint(0, 1)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 1
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_axial_with_offset_constraint(0, 5)
+        assert "error" in result
+
+
+# ============================================================================
+# ADD RIGID SET CONSTRAINT
+# ============================================================================
+
+
+class TestAddRigidSetConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2, occ3 = MagicMock(), MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 3
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2, 3: occ3}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_rigid_set_constraint([0, 1, 2])
+        assert result["status"] == "created"
+        assert result["relation_type"] == "RigidSet"
+        assert result["count"] == 3
+        assert result["occurrence_indices"] == [0, 1, 2]
+        relations.AddRigidSet.assert_called_once_with([occ1, occ2, occ3])
+
+    def test_two_occurrences(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_rigid_set_constraint([0, 1])
+        assert result["status"] == "created"
+        assert result["count"] == 2
+
+    def test_too_few_occurrences(self, asm_mgr):
+        am, doc = asm_mgr
+        result = am.add_rigid_set_constraint([0])
+        assert "error" in result
+        assert "At least 2" in result["error"]
+
+    def test_empty_list(self, asm_mgr):
+        am, doc = asm_mgr
+        result = am.add_rigid_set_constraint([])
+        assert "error" in result
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_rigid_set_constraint([0, 1])
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_rigid_set_constraint([0, 5])
+        assert "error" in result
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        relations.AddRigidSet.return_value = None
+        doc.Relations3d = relations
+
+        result = am.add_rigid_set_constraint([0, 1])
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+
+# ============================================================================
+# ADD BARREL CAM CONSTRAINT
+# ============================================================================
+
+
+class TestAddBarrelCamConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_barrel_cam_constraint(0, 1)
+        assert result["status"] == "created"
+        assert result["relation_type"] == "BarrelCam"
+        relations.AddBarrelCam.assert_called_once_with(occ1, occ2)
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_barrel_cam_constraint(0, 1)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 1
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_barrel_cam_constraint(0, 5)
+        assert "error" in result
+
+
+# ============================================================================
+# ADD PLANAR CAM CONSTRAINT
+# ============================================================================
+
+
+class TestAddPlanarCamConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_planar_cam_constraint(0, 1)
+        assert result["status"] == "created"
+        assert result["relation_type"] == "PlanarCam"
+        relations.AddPlanarCam.assert_called_once_with(occ1, occ2)
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_planar_cam_constraint(0, 1)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 1
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_planar_cam_constraint(0, 5)
+        assert "error" in result
+
+
+# ============================================================================
+# ADD PATH CONSTRAINT
+# ============================================================================
+
+
+class TestAddPathConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_path_constraint(0, 1)
+        assert result["status"] == "created"
+        assert result["relation_type"] == "Path"
+        relations.AddPath.assert_called_once_with(occ1, occ2)
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_path_constraint(0, 1)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 1
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_path_constraint(0, 5)
+        assert "error" in result
+
+
+# ============================================================================
+# ADD POINT INFERRED CONSTRAINT
+# ============================================================================
+
+
+class TestAddPointInferredConstraint:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        doc.Relations3d = relations
+
+        result = am.add_point_inferred_constraint(0, 1)
+        assert result["status"] == "created"
+        assert result["relation_type"] == "PointInferred"
+        relations.AddPointWithInferredGeometry.assert_called_once_with(occ1, occ2)
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.add_point_inferred_constraint(0, 1)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        occurrences = MagicMock()
+        occurrences.Count = 1
+        doc.Occurrences = occurrences
+        doc.Relations3d = MagicMock()
+        result = am.add_point_inferred_constraint(0, 5)
+        assert "error" in result
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        occ1, occ2 = MagicMock(), MagicMock()
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        occurrences.Item.side_effect = lambda i: {1: occ1, 2: occ2}[i]
+        doc.Occurrences = occurrences
+        relations = MagicMock()
+        relations.AddPointWithInferredGeometry.return_value = None
+        doc.Relations3d = relations
+
+        result = am.add_point_inferred_constraint(0, 1)
+        assert "error" in result
+        assert "COM returned None" in result["error"]
+
+
+# ============================================================================
+# SET RELATION RANGE
+# ============================================================================
+
+
+class TestSetRelationRange:
+    def test_set_ranged_offset(self, asm_mgr):
+        am, doc = asm_mgr
+        rel = MagicMock()
+        relations = MagicMock()
+        relations.Count = 1
+        relations.Item.return_value = rel
+        doc.Relations3d = relations
+
+        result = am.set_relation_range(0, ranged_offset=True)
+        assert result["status"] == "updated"
+        assert result["ranged_offset"] is True
+        assert rel.RangedOffset is True
+
+    def test_set_ranged_angle(self, asm_mgr):
+        am, doc = asm_mgr
+        rel = MagicMock()
+        relations = MagicMock()
+        relations.Count = 1
+        relations.Item.return_value = rel
+        doc.Relations3d = relations
+
+        result = am.set_relation_range(0, ranged_angle=True)
+        assert result["status"] == "updated"
+        assert result["ranged_angle"] is True
+
+    def test_set_range_high_low(self, asm_mgr):
+        am, doc = asm_mgr
+        rel = MagicMock()
+        relations = MagicMock()
+        relations.Count = 1
+        relations.Item.return_value = rel
+        doc.Relations3d = relations
+
+        result = am.set_relation_range(0, range_high=0.1, range_low=-0.1)
+        assert result["status"] == "updated"
+        assert result["range_high"] == 0.1
+        assert result["range_low"] == -0.1
+
+    def test_set_all_properties(self, asm_mgr):
+        am, doc = asm_mgr
+        rel = MagicMock()
+        relations = MagicMock()
+        relations.Count = 1
+        relations.Item.return_value = rel
+        doc.Relations3d = relations
+
+        result = am.set_relation_range(
+            0, ranged_offset=True, ranged_angle=False, range_high=0.05, range_low=-0.05
+        )
+        assert result["status"] == "updated"
+        assert result["ranged_offset"] is True
+        assert result["ranged_angle"] is False
+        assert result["range_high"] == 0.05
+        assert result["range_low"] == -0.05
+
+    def test_no_properties_specified(self, asm_mgr):
+        am, doc = asm_mgr
+        rel = MagicMock()
+        relations = MagicMock()
+        relations.Count = 1
+        relations.Item.return_value = rel
+        doc.Relations3d = relations
+
+        result = am.set_relation_range(0)
+        assert "error" in result
+        assert "No range properties" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.Relations3d
+        result = am.set_relation_range(0, ranged_offset=True)
+        assert "error" in result
+
+    def test_invalid_index(self, asm_mgr):
+        am, doc = asm_mgr
+        relations = MagicMock()
+        relations.Count = 1
+        doc.Relations3d = relations
+        result = am.set_relation_range(5, ranged_offset=True)
+        assert "error" in result
+
+    def test_com_error(self, asm_mgr):
+        am, doc = asm_mgr
+        rel = MagicMock()
+        type(rel).RangedOffset = property(
+            lambda self: False,
+            lambda self, v: (_ for _ in ()).throw(Exception("COM error: property not supported")),
+        )
+        relations = MagicMock()
+        relations.Count = 1
+        relations.Item.return_value = rel
+        doc.Relations3d = relations
+
+        result = am.set_relation_range(0, ranged_offset=True)
+        assert "error" in result
