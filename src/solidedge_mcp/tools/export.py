@@ -671,6 +671,256 @@ def set_pmi_visibility(
     return export_manager.set_pmi_visibility(show, show_dimensions, show_annotations)
 
 
+# === Hole Tables ===
+
+
+def create_hole_table(
+    view_index: int = 0,
+    table_type: str = "byDrawingView",
+    callout_type: int = 1,
+    x: float = 0.15,
+    y: float = 0.25,
+) -> dict:
+    """Create a hole callout table on a drawing view.
+
+    Args:
+        view_index: 0-based index of the drawing view.
+        table_type: 'byDrawingView', 'byUserSelection', or 'byFeature'.
+        callout_type: Hole callout format (1-4).
+        x: Table X position on sheet (meters).
+        y: Table Y position on sheet (meters).
+    """
+    return export_manager.create_hole_table(view_index, table_type, callout_type, x, y)
+
+
+def get_hole_table_info(table_index: int = 0) -> dict:
+    """Query hole table properties (row/column counts, position, title)."""
+    return export_manager.get_hole_table_info(table_index)
+
+
+def delete_hole_table(table_index: int = 0) -> dict:
+    """Remove a hole table from the active draft sheet by 0-based index."""
+    return export_manager.delete_hole_table(table_index)
+
+
+# === Bend Tables ===
+
+
+def create_bend_table(
+    view_index: int = 0,
+    x: float = 0.15,
+    y: float = 0.25,
+) -> dict:
+    """Create a sheet metal bend table on a drawing view.
+
+    Args:
+        view_index: 0-based index of the drawing view.
+        x: Table X position on sheet (meters).
+        y: Table Y position on sheet (meters).
+    """
+    return export_manager.create_bend_table(view_index, x, y)
+
+
+def get_bend_table_info(table_index: int = 0) -> dict:
+    """Query bend table properties (row/column counts, position, title)."""
+    return export_manager.get_bend_table_info(table_index)
+
+
+# === Parts List Manipulation ===
+
+
+def get_parts_list_info(list_index: int = 0) -> dict:
+    """Read parts list cell data, column info, and headers by 0-based index."""
+    return export_manager.get_parts_list_info(list_index)
+
+
+def set_parts_list_cell(
+    row: int,
+    column: int,
+    value: str,
+    list_index: int = 0,
+) -> dict:
+    """Write to a specific cell in a parts list.
+
+    Args:
+        row: 0-based row index.
+        column: 0-based column index.
+        value: String value to set.
+        list_index: 0-based index into PartsLists collection.
+    """
+    return export_manager.set_parts_list_cell(row, column, value, list_index)
+
+
+def sort_parts_list(
+    column: int,
+    ascending: bool = True,
+    list_index: int = 0,
+) -> dict:
+    """Sort parts list by column.
+
+    Args:
+        column: 0-based column index to sort by.
+        ascending: True for ascending, False for descending.
+        list_index: 0-based index into PartsLists collection.
+    """
+    return export_manager.sort_parts_list(column, ascending, list_index)
+
+
+# === Broken Views ===
+
+
+def add_break_line(
+    view_index: int,
+    break_type: str = "Straight",
+    direction: str = "Vertical",
+    gap_start: float = 0.05,
+    gap_end: float = 0.10,
+) -> dict:
+    """Add a break line to a drawing view.
+
+    Args:
+        view_index: 0-based index of the drawing view.
+        break_type: 'Straight', 'Cylindrical', 'ShortBreak', 'LongBreak',
+                    or 'ShortCurvedBreak'.
+        direction: 'Vertical' or 'Horizontal'.
+        gap_start: Start position of the break gap (meters).
+        gap_end: End position of the break gap (meters).
+    """
+    return export_manager.add_break_line(view_index, break_type, direction, gap_start, gap_end)
+
+
+# === Dimension Styles ===
+
+
+def create_dimension_style(style_name: str) -> dict:
+    """Create a named dimension style on the active draft document."""
+    return export_manager.create_dimension_style(style_name)
+
+
+def get_dimension_style(style_name: str) -> dict:
+    """Query dimension style properties by name."""
+    return export_manager.get_dimension_style(style_name)
+
+
+def apply_dimension_style(
+    style_name: str,
+    dimension_indices: list[int] | None = None,
+) -> dict:
+    """Apply a named style to dimensions on the active sheet.
+
+    Args:
+        style_name: Name of the dimension style to apply.
+        dimension_indices: Optional 0-based indices. None = all dimensions.
+    """
+    return export_manager.apply_dimension_style(style_name, dimension_indices)
+
+
+# === Extended Dimensions ===
+
+
+def add_chamfer_dimension(
+    x1: float,
+    y1: float,
+    x2: float,
+    y2: float,
+    dim_x: float | None = None,
+    dim_y: float | None = None,
+) -> dict:
+    """Add a chamfer dimension between two edge points."""
+    return export_manager.add_chamfer_dimension(x1, y1, x2, y2, dim_x, dim_y)
+
+
+def add_arc_length_dimension(
+    x: float,
+    y: float,
+    dim_x: float | None = None,
+    dim_y: float | None = None,
+) -> dict:
+    """Add an arc length dimension by selecting an arc near (x, y)."""
+    return export_manager.add_arc_length_dimension(x, y, dim_x, dim_y)
+
+
+def add_coordinate_dimension(
+    origin_x: float,
+    origin_y: float,
+    point_x: float,
+    point_y: float,
+    dim_x: float | None = None,
+    dim_y: float | None = None,
+) -> dict:
+    """Add a coordinate dimension from origin to a point."""
+    return export_manager.add_coordinate_dimension(
+        origin_x, origin_y, point_x, point_y, dim_x, dim_y
+    )
+
+
+def add_curve_length_dimension(
+    x: float,
+    y: float,
+    dim_x: float | None = None,
+    dim_y: float | None = None,
+) -> dict:
+    """Add a curve length dimension by selecting a curve near (x, y)."""
+    return export_manager.add_curve_length_dimension(x, y, dim_x, dim_y)
+
+
+# === Smart Frame Info / Editing ===
+
+
+def get_smart_frame_info(frame_index: int = 0) -> dict:
+    """Read smart frame (title block) field values by 0-based index."""
+    return export_manager.get_smart_frame_info(frame_index)
+
+
+def set_smart_frame_field(
+    field_name: str,
+    value: str,
+    frame_index: int = 0,
+) -> dict:
+    """Set a field value in a smart frame (title block).
+
+    Args:
+        field_name: Name of the field to set.
+        value: Value to write.
+        frame_index: 0-based index into SmartFrames2d collection.
+    """
+    return export_manager.set_smart_frame_field(field_name, value, frame_index)
+
+
+# === Datum Annotations ===
+
+
+def add_draft_datum_frame(
+    x: float,
+    y: float,
+    datum_label: str = "A",
+) -> dict:
+    """Add a datum frame annotation in draft context.
+
+    Args:
+        x: Datum frame X position (meters).
+        y: Datum frame Y position (meters).
+        datum_label: Datum identifier letter (e.g. 'A', 'B', 'C').
+    """
+    return export_manager.add_draft_datum_frame(x, y, datum_label)
+
+
+# === EMF Export ===
+
+
+def export_emf_sheet(
+    file_path: str,
+    sheet_index: int | None = None,
+) -> dict:
+    """Export a specific sheet as EMF (Enhanced Metafile).
+
+    Args:
+        file_path: Output EMF file path.
+        sheet_index: 0-based sheet index (None = active sheet).
+    """
+    return export_manager.export_emf_sheet(file_path, sheet_index)
+
+
 # === Registration ===
 
 
@@ -789,3 +1039,32 @@ def register(mcp):
     # PMI
     mcp.tool()(get_pmi_info)
     mcp.tool()(set_pmi_visibility)
+    # Hole Tables
+    mcp.tool()(create_hole_table)
+    mcp.tool()(get_hole_table_info)
+    mcp.tool()(delete_hole_table)
+    # Bend Tables
+    mcp.tool()(create_bend_table)
+    mcp.tool()(get_bend_table_info)
+    # Parts List Manipulation
+    mcp.tool()(get_parts_list_info)
+    mcp.tool()(set_parts_list_cell)
+    mcp.tool()(sort_parts_list)
+    # Broken Views
+    mcp.tool()(add_break_line)
+    # Dimension Styles
+    mcp.tool()(create_dimension_style)
+    mcp.tool()(get_dimension_style)
+    mcp.tool()(apply_dimension_style)
+    # Extended Dimensions
+    mcp.tool()(add_chamfer_dimension)
+    mcp.tool()(add_arc_length_dimension)
+    mcp.tool()(add_coordinate_dimension)
+    mcp.tool()(add_curve_length_dimension)
+    # Smart Frame Info / Editing
+    mcp.tool()(get_smart_frame_info)
+    mcp.tool()(set_smart_frame_field)
+    # Datum Annotations
+    mcp.tool()(add_draft_datum_frame)
+    # EMF Export
+    mcp.tool()(export_emf_sheet)

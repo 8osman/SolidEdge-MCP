@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -353,3 +353,37 @@ class SaveAsConstants:
 
     SaveAs = 0
     SaveCopyAs = 1
+
+
+class HoleTableType:
+    """Hole table creation type. Source: constant.tlb > HoleTableType enum"""
+
+    igByDrawingView = 0
+    igByUserSelection = 1
+    igByFeature = 2
+
+
+class HoleTableCalloutType:
+    """Hole table callout format. Source: constant.tlb > HoleTableCalloutType enum"""
+
+    igHoleCallout1 = 1
+    igHoleCallout2 = 2
+    igHoleCallout3 = 3
+    igHoleCallout4 = 4
+
+
+class BreakLinePairTypeConstants:
+    """Break line types. Source: constant.tlb > BreakLinePairTypeConstants enum"""
+
+    igStraight = 0
+    igCylindrical = 1
+    igShortBreak = 2
+    igLongBreak = 3
+    igShortCurvedBreak = 4
+
+
+class BreakLinePairDirConstants:
+    """Break line direction. Source: constant.tlb > BreakLinePairDirConstants enum"""
+
+    igVertical = 0
+    igHorizontal = 1

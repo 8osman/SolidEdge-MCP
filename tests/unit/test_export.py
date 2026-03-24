@@ -4649,3 +4649,1024 @@ class TestSetPmiVisibility:
         assert result["show"] is True
         assert result["show_dimensions"] is True
         assert result["show_annotations"] is True
+
+
+# ============================================================================
+# HOLE TABLES
+# ============================================================================
+
+
+class TestCreateHoleTable:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        dvs = MagicMock()
+        dvs.Count = 1
+        dv = MagicMock()
+        dvs.Item.return_value = dv
+        sheet.DrawingViews = dvs
+
+        hole_tables = MagicMock()
+        hole_tables.Count = 1
+        table = MagicMock()
+        hole_tables.Add.return_value = table
+        sheet.HoleTables2 = hole_tables
+
+        result = em.create_hole_table(0, "byDrawingView", 1, 0.15, 0.25)
+        assert result["status"] == "created"
+        assert result["type"] == "hole_table"
+        assert result["table_type"] == "byDrawingView"
+        hole_tables.Add.assert_called_once_with(dv, 0, 1, 0.15, 0.25)
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.create_hole_table()
+        assert "error" in result
+
+    def test_no_views(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 0
+        sheet.DrawingViews = dvs
+
+        result = em.create_hole_table()
+        assert "error" in result
+
+    def test_invalid_view_index(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        sheet.DrawingViews = dvs
+
+        result = em.create_hole_table(view_index=5)
+        assert "error" in result
+
+    def test_invalid_table_type(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        dvs.Item.return_value = MagicMock()
+        sheet.DrawingViews = dvs
+
+        result = em.create_hole_table(table_type="invalid")
+        assert "error" in result
+
+    def test_invalid_callout_type(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        dvs.Item.return_value = MagicMock()
+        sheet.DrawingViews = dvs
+
+        result = em.create_hole_table(callout_type=99)
+        assert "error" in result
+
+
+class TestGetHoleTableInfo:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        ht = MagicMock()
+        ht.RowCount = 5
+        ht.ColumnCount = 3
+        ht.Title = "Hole Table"
+
+        hole_tables = MagicMock()
+        hole_tables.Count = 1
+        hole_tables.Item.return_value = ht
+        sheet.HoleTables2 = hole_tables
+
+        result = em.get_hole_table_info(0)
+        assert result["status"] == "ok"
+        assert result["row_count"] == 5
+        assert result["column_count"] == 3
+        assert result["title"] == "Hole Table"
+
+    def test_no_tables(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        hole_tables = MagicMock()
+        hole_tables.Count = 0
+        sheet.HoleTables2 = hole_tables
+
+        result = em.get_hole_table_info()
+        assert "error" in result
+
+    def test_invalid_index(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        hole_tables = MagicMock()
+        hole_tables.Count = 1
+        sheet.HoleTables2 = hole_tables
+
+        result = em.get_hole_table_info(5)
+        assert "error" in result
+
+
+class TestDeleteHoleTable:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        ht = MagicMock()
+        hole_tables = MagicMock()
+        hole_tables.Count = 1
+        hole_tables.Item.return_value = ht
+        sheet.HoleTables2 = hole_tables
+
+        result = em.delete_hole_table(0)
+        assert result["status"] == "deleted"
+        ht.Delete.assert_called_once()
+
+    def test_no_tables(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        hole_tables = MagicMock()
+        hole_tables.Count = 0
+        sheet.HoleTables2 = hole_tables
+
+        result = em.delete_hole_table()
+        assert "error" in result
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.delete_hole_table()
+        assert "error" in result
+
+
+# ============================================================================
+# BEND TABLES
+# ============================================================================
+
+
+class TestCreateBendTable:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        dvs = MagicMock()
+        dvs.Count = 1
+        dv = MagicMock()
+        dvs.Item.return_value = dv
+        sheet.DrawingViews = dvs
+
+        bend_tables = MagicMock()
+        bend_tables.Count = 1
+        table = MagicMock()
+        bend_tables.Add.return_value = table
+        sheet.DraftBendTables = bend_tables
+
+        result = em.create_bend_table(0, 0.15, 0.25)
+        assert result["status"] == "created"
+        assert result["type"] == "bend_table"
+        bend_tables.Add.assert_called_once_with(dv, 0.15, 0.25)
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.create_bend_table()
+        assert "error" in result
+
+    def test_no_views(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 0
+        sheet.DrawingViews = dvs
+
+        result = em.create_bend_table()
+        assert "error" in result
+
+    def test_invalid_view_index(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        sheet.DrawingViews = dvs
+
+        result = em.create_bend_table(view_index=5)
+        assert "error" in result
+
+
+class TestGetBendTableInfo:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        bt = MagicMock()
+        bt.RowCount = 4
+        bt.ColumnCount = 2
+        bt.Title = "Bend Table"
+
+        bend_tables = MagicMock()
+        bend_tables.Count = 1
+        bend_tables.Item.return_value = bt
+        sheet.DraftBendTables = bend_tables
+
+        result = em.get_bend_table_info(0)
+        assert result["status"] == "ok"
+        assert result["row_count"] == 4
+        assert result["column_count"] == 2
+
+    def test_no_tables(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        bend_tables = MagicMock()
+        bend_tables.Count = 0
+        sheet.DraftBendTables = bend_tables
+
+        result = em.get_bend_table_info()
+        assert "error" in result
+
+    def test_not_available(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock(spec=["DrawingViews"])
+        doc.ActiveSheet = sheet
+
+        result = em.get_bend_table_info()
+        assert "error" in result
+
+    def test_invalid_index(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        bend_tables = MagicMock()
+        bend_tables.Count = 1
+        sheet.DraftBendTables = bend_tables
+
+        result = em.get_bend_table_info(5)
+        assert "error" in result
+
+
+# ============================================================================
+# PARTS LIST MANIPULATION
+# ============================================================================
+
+
+class TestGetPartsListInfo:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        pl = MagicMock()
+        pl.RowCount = 3
+        pl.ColumnCount = 4
+        pl.Title = "Parts List"
+        pl.Cell.side_effect = lambda r, c: f"H{c}" if r == 0 else f"R{r}C{c}"
+
+        parts_lists = MagicMock()
+        parts_lists.Count = 1
+        parts_lists.Item.return_value = pl
+        sheet.PartsLists = parts_lists
+
+        result = em.get_parts_list_info(0)
+        assert result["status"] == "ok"
+        assert result["row_count"] == 3
+        assert result["column_count"] == 4
+        assert result["title"] == "Parts List"
+        assert len(result["headers"]) == 4
+
+    def test_no_lists(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        parts_lists = MagicMock()
+        parts_lists.Count = 0
+        sheet.PartsLists = parts_lists
+
+        result = em.get_parts_list_info()
+        assert "error" in result
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.get_parts_list_info()
+        assert "error" in result
+
+    def test_invalid_index(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        parts_lists = MagicMock()
+        parts_lists.Count = 1
+        sheet.PartsLists = parts_lists
+
+        result = em.get_parts_list_info(5)
+        assert "error" in result
+
+
+class TestSetPartsListCell:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        pl = MagicMock()
+        parts_lists = MagicMock()
+        parts_lists.Count = 1
+        parts_lists.Item.return_value = pl
+        sheet.PartsLists = parts_lists
+
+        result = em.set_parts_list_cell(0, 1, "TestValue", 0)
+        assert result["status"] == "updated"
+        assert result["value"] == "TestValue"
+        # Cell is called with 1-based indices
+        pl.Cell.assert_called_once_with(1, 2, "TestValue")
+
+    def test_no_lists(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        parts_lists = MagicMock()
+        parts_lists.Count = 0
+        sheet.PartsLists = parts_lists
+
+        result = em.set_parts_list_cell(0, 0, "val")
+        assert "error" in result
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.set_parts_list_cell(0, 0, "val")
+        assert "error" in result
+
+
+class TestSortPartsList:
+    def test_ascending(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        pl = MagicMock()
+        parts_lists = MagicMock()
+        parts_lists.Count = 1
+        parts_lists.Item.return_value = pl
+        sheet.PartsLists = parts_lists
+
+        result = em.sort_parts_list(0, True, 0)
+        assert result["status"] == "sorted"
+        assert result["ascending"] is True
+        pl.Sort.assert_called_once_with(1, 0)
+
+    def test_descending(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        pl = MagicMock()
+        parts_lists = MagicMock()
+        parts_lists.Count = 1
+        parts_lists.Item.return_value = pl
+        sheet.PartsLists = parts_lists
+
+        result = em.sort_parts_list(2, False, 0)
+        assert result["status"] == "sorted"
+        assert result["ascending"] is False
+        pl.Sort.assert_called_once_with(3, 1)
+
+    def test_no_lists(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        parts_lists = MagicMock()
+        parts_lists.Count = 0
+        sheet.PartsLists = parts_lists
+
+        result = em.sort_parts_list(0)
+        assert "error" in result
+
+
+# ============================================================================
+# BROKEN VIEWS
+# ============================================================================
+
+
+class TestAddBreakLine:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        dv = MagicMock()
+        break_pairs = MagicMock()
+        pair = MagicMock()
+        break_pairs.Add.return_value = pair
+        dv.BreakLinePairs = break_pairs
+
+        dvs = MagicMock()
+        dvs.Count = 1
+        dvs.Item.return_value = dv
+        sheet.DrawingViews = dvs
+
+        result = em.add_break_line(0, "Straight", "Vertical", 0.05, 0.10)
+        assert result["status"] == "added"
+        assert result["type"] == "break_line"
+        assert result["break_type"] == "Straight"
+        break_pairs.Add.assert_called_once_with(0, 0, 0.05, 0.10)
+
+    def test_cylindrical_horizontal(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        dv = MagicMock()
+        break_pairs = MagicMock()
+        break_pairs.Add.return_value = MagicMock()
+        dv.BreakLinePairs = break_pairs
+
+        dvs = MagicMock()
+        dvs.Count = 1
+        dvs.Item.return_value = dv
+        sheet.DrawingViews = dvs
+
+        result = em.add_break_line(0, "Cylindrical", "Horizontal", 0.02, 0.08)
+        assert result["status"] == "added"
+        assert result["break_type"] == "Cylindrical"
+        assert result["direction"] == "Horizontal"
+        # Cylindrical=1, Horizontal=1
+        break_pairs.Add.assert_called_once_with(1, 1, 0.02, 0.08)
+
+    def test_invalid_type(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        dvs.Item.return_value = MagicMock()
+        sheet.DrawingViews = dvs
+
+        result = em.add_break_line(0, "BadType")
+        assert "error" in result
+
+    def test_invalid_direction(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        dvs.Item.return_value = MagicMock()
+        sheet.DrawingViews = dvs
+
+        result = em.add_break_line(0, "Straight", "Diagonal")
+        assert "error" in result
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.add_break_line(0)
+        assert "error" in result
+
+    def test_no_views(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 0
+        sheet.DrawingViews = dvs
+
+        result = em.add_break_line(0)
+        assert "error" in result
+
+    def test_invalid_view_index(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dvs = MagicMock()
+        dvs.Count = 1
+        sheet.DrawingViews = dvs
+
+        result = em.add_break_line(5)
+        assert "error" in result
+
+
+# ============================================================================
+# DIMENSION STYLES
+# ============================================================================
+
+
+class TestCreateDimensionStyle:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        styles = MagicMock()
+        styles.Count = 2
+        style = MagicMock()
+        styles.Add.return_value = style
+        doc.DimensionStyles = styles
+
+        result = em.create_dimension_style("MyStyle")
+        assert result["status"] == "created"
+        assert result["name"] == "MyStyle"
+        styles.Add.assert_called_once_with("MyStyle")
+
+    def test_no_styles(self, export_mgr):
+        em, doc = export_mgr
+        del doc.DimensionStyles
+        result = em.create_dimension_style("MyStyle")
+        assert "error" in result
+
+
+class TestGetDimensionStyle:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        style = MagicMock()
+        style.Name = "MyStyle"
+        style.TextHeight = 0.003
+        style.TextFont = "Arial"
+
+        styles = MagicMock()
+        styles.Count = 1
+        styles.Item.return_value = style
+        doc.DimensionStyles = styles
+
+        result = em.get_dimension_style("MyStyle")
+        assert result["status"] == "ok"
+        assert result["name"] == "MyStyle"
+        assert result["text_height"] == 0.003
+
+    def test_not_found(self, export_mgr):
+        em, doc = export_mgr
+        style = MagicMock()
+        style.Name = "OtherStyle"
+        styles = MagicMock()
+        styles.Count = 1
+        styles.Item.return_value = style
+        doc.DimensionStyles = styles
+
+        result = em.get_dimension_style("NoSuchStyle")
+        assert "error" in result
+
+    def test_no_styles_collection(self, export_mgr):
+        em, doc = export_mgr
+        del doc.DimensionStyles
+        result = em.get_dimension_style("MyStyle")
+        assert "error" in result
+
+
+class TestApplyDimensionStyle:
+    def test_apply_all(self, export_mgr):
+        em, doc = export_mgr
+        style = MagicMock()
+        style.Name = "MyStyle"
+        styles = MagicMock()
+        styles.Count = 1
+        styles.Item.return_value = style
+        doc.DimensionStyles = styles
+
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dim1 = MagicMock()
+        dim2 = MagicMock()
+        dims = MagicMock()
+        dims.Count = 2
+        dims.Item.side_effect = lambda i: [None, dim1, dim2][i]
+        sheet.Dimensions = dims
+
+        result = em.apply_dimension_style("MyStyle")
+        assert result["status"] == "applied"
+        assert result["dimensions_updated"] == 2
+
+    def test_apply_specific(self, export_mgr):
+        em, doc = export_mgr
+        style = MagicMock()
+        style.Name = "MyStyle"
+        styles = MagicMock()
+        styles.Count = 1
+        styles.Item.return_value = style
+        doc.DimensionStyles = styles
+
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dim1 = MagicMock()
+        dim2 = MagicMock()
+        dims = MagicMock()
+        dims.Count = 2
+        dims.Item.side_effect = lambda i: [None, dim1, dim2][i]
+        sheet.Dimensions = dims
+
+        result = em.apply_dimension_style("MyStyle", [0])
+        assert result["status"] == "applied"
+        assert result["dimensions_updated"] == 1
+
+    def test_no_dims(self, export_mgr):
+        em, doc = export_mgr
+        style = MagicMock()
+        style.Name = "MyStyle"
+        styles = MagicMock()
+        styles.Count = 1
+        styles.Item.return_value = style
+        doc.DimensionStyles = styles
+
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dims = MagicMock()
+        dims.Count = 0
+        sheet.Dimensions = dims
+
+        result = em.apply_dimension_style("MyStyle")
+        assert "error" in result
+
+    def test_style_not_found(self, export_mgr):
+        em, doc = export_mgr
+        style = MagicMock()
+        style.Name = "Other"
+        styles = MagicMock()
+        styles.Count = 1
+        styles.Item.return_value = style
+        doc.DimensionStyles = styles
+
+        result = em.apply_dimension_style("NoSuchStyle")
+        assert "error" in result
+
+
+# ============================================================================
+# EXTENDED DIMENSIONS
+# ============================================================================
+
+
+class TestAddChamferDimension:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        dim = MagicMock()
+        dims = MagicMock()
+        dims.AddChamferDimension.return_value = dim
+        sheet.Dimensions = dims
+
+        result = em.add_chamfer_dimension(0.0, 0.0, 0.01, 0.01)
+        assert result["status"] == "added"
+        assert result["type"] == "chamfer_dimension"
+        dims.AddChamferDimension.assert_called_once()
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.add_chamfer_dimension(0.0, 0.0, 0.01, 0.01)
+        assert "error" in result
+
+    def test_custom_position(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dims = MagicMock()
+        dims.AddChamferDimension.return_value = MagicMock()
+        sheet.Dimensions = dims
+
+        result = em.add_chamfer_dimension(0.0, 0.0, 0.01, 0.01, 0.02, 0.03)
+        assert result["status"] == "added"
+        assert result["text_position"] == [0.02, 0.03]
+
+
+class TestAddArcLengthDimension:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dims = MagicMock()
+        dims.AddArcLengthDimension.return_value = MagicMock()
+        sheet.Dimensions = dims
+
+        result = em.add_arc_length_dimension(0.05, 0.05)
+        assert result["status"] == "added"
+        assert result["type"] == "arc_length_dimension"
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.add_arc_length_dimension(0.05, 0.05)
+        assert "error" in result
+
+
+class TestAddCoordinateDimension:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dims = MagicMock()
+        dims.AddCoordinateDimension.return_value = MagicMock()
+        sheet.Dimensions = dims
+
+        result = em.add_coordinate_dimension(0.0, 0.0, 0.1, 0.1)
+        assert result["status"] == "added"
+        assert result["type"] == "coordinate_dimension"
+        assert result["origin"] == [0.0, 0.0]
+        assert result["point"] == [0.1, 0.1]
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.add_coordinate_dimension(0.0, 0.0, 0.1, 0.1)
+        assert "error" in result
+
+
+class TestAddCurveLengthDimension:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        dims = MagicMock()
+        dims.AddCurveLengthDimension.return_value = MagicMock()
+        sheet.Dimensions = dims
+
+        result = em.add_curve_length_dimension(0.05, 0.05)
+        assert result["status"] == "added"
+        assert result["type"] == "curve_length_dimension"
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.add_curve_length_dimension(0.05, 0.05)
+        assert "error" in result
+
+
+# ============================================================================
+# SMART FRAME INFO / EDITING
+# ============================================================================
+
+
+class TestGetSmartFrameInfo:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        sf = MagicMock()
+        sf.StyleName = "A4"
+        sf.FieldCount = 2
+        sf.FieldName.side_effect = lambda i: ["Title", "Author"][i - 1]
+        sf.FieldValue.side_effect = lambda i: ["My Drawing", "Engineer"][i - 1]
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = sf
+        sheet.SmartFrames2d = frames
+
+        result = em.get_smart_frame_info(0)
+        assert result["status"] == "ok"
+        assert result["style_name"] == "A4"
+        assert result["field_count"] == 2
+        assert result["fields"]["Title"] == "My Drawing"
+        assert result["fields"]["Author"] == "Engineer"
+
+    def test_no_frames(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        frames = MagicMock()
+        frames.Count = 0
+        sheet.SmartFrames2d = frames
+
+        result = em.get_smart_frame_info()
+        assert "error" in result
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.ActiveSheet
+        result = em.get_smart_frame_info()
+        assert "error" in result
+
+    def test_invalid_index(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        frames = MagicMock()
+        frames.Count = 1
+        sheet.SmartFrames2d = frames
+
+        result = em.get_smart_frame_info(5)
+        assert "error" in result
+
+    def test_no_smart_frames_collection(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock(spec=["DrawingViews"])
+        doc.ActiveSheet = sheet
+
+        result = em.get_smart_frame_info()
+        assert "error" in result
+
+
+class TestSetSmartFrameField:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        sf = MagicMock()
+        sf.FieldCount = 2
+        sf.FieldName.side_effect = lambda i: ["Title", "Author"][i - 1]
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = sf
+        sheet.SmartFrames2d = frames
+
+        result = em.set_smart_frame_field("Title", "New Title", 0)
+        assert result["status"] == "updated"
+        assert result["field_name"] == "Title"
+        assert result["value"] == "New Title"
+
+    def test_field_not_found(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        sf = MagicMock()
+        sf.FieldCount = 1
+        sf.FieldName.return_value = "Other"
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = sf
+        sheet.SmartFrames2d = frames
+
+        result = em.set_smart_frame_field("NoSuchField", "val", 0)
+        assert "error" in result
+
+    def test_no_frames(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+        frames = MagicMock()
+        frames.Count = 0
+        sheet.SmartFrames2d = frames
+
+        result = em.set_smart_frame_field("Title", "val")
+        assert "error" in result
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.ActiveSheet
+        result = em.set_smart_frame_field("Title", "val")
+        assert "error" in result
+
+
+# ============================================================================
+# DATUM ANNOTATIONS
+# ============================================================================
+
+
+class TestAddDraftDatumFrame:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        datum_frames = MagicMock()
+        datum = MagicMock()
+        datum_frames.Add.return_value = datum
+        sheet.DatumFrames = datum_frames
+
+        result = em.add_draft_datum_frame(0.05, 0.10, "A")
+        assert result["status"] == "added"
+        assert result["type"] == "datum_frame"
+        assert result["label"] == "A"
+        datum_frames.Add.assert_called_once_with(0.05, 0.10, "A")
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.add_draft_datum_frame(0.05, 0.10)
+        assert "error" in result
+
+    def test_no_datum_collection(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock(spec=["DrawingViews"])
+        doc.ActiveSheet = sheet
+
+        result = em.add_draft_datum_frame(0.05, 0.10)
+        assert "error" in result
+
+    def test_fallback_to_feat_ctrl_frames(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock(spec=["FeatCtrlFrames"])
+        doc.ActiveSheet = sheet
+
+        fcf = MagicMock()
+        datum = MagicMock()
+        fcf.Add.return_value = datum
+        sheet.FeatCtrlFrames = fcf
+
+        result = em.add_draft_datum_frame(0.05, 0.10, "B")
+        assert result["status"] == "added"
+        assert result["label"] == "B"
+
+
+# ============================================================================
+# EMF EXPORT
+# ============================================================================
+
+
+class TestExportEmfSheet:
+    def test_active_sheet(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        result = em.export_emf_sheet("C:/output/drawing.emf")
+        assert result["status"] == "exported"
+        assert result["format"] == "EMF"
+        assert result["path"] == "C:/output/drawing.emf"
+        sheet.SaveAsEnhancedMetafile.assert_called_once_with("C:/output/drawing.emf")
+
+    def test_specific_sheet(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheets = MagicMock()
+        sheets.Count = 2
+        target_sheet = MagicMock()
+        sheets.Item.return_value = target_sheet
+        doc.Sheets = sheets
+
+        result = em.export_emf_sheet("C:/output/sheet2.emf", sheet_index=1)
+        assert result["status"] == "exported"
+        sheets.Item.assert_called_once_with(2)
+        target_sheet.SaveAsEnhancedMetafile.assert_called_once_with("C:/output/sheet2.emf")
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        doc.Sheets = MagicMock()
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        result = em.export_emf_sheet("C:/output/drawing")
+        assert result["path"] == "C:/output/drawing.emf"
+
+    def test_not_draft(self, export_mgr):
+        em, doc = export_mgr
+        del doc.Sheets
+        result = em.export_emf_sheet("C:/output/drawing.emf")
+        assert "error" in result
+
+    def test_invalid_sheet_index(self, export_mgr):
+        em, doc = export_mgr
+        sheets = MagicMock()
+        sheets.Count = 1
+        doc.Sheets = sheets
+
+        result = em.export_emf_sheet("C:/output/drawing.emf", sheet_index=5)
+        assert "error" in result

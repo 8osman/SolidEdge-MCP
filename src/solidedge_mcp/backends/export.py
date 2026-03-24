@@ -9,7 +9,14 @@ import os
 import traceback
 from typing import Any
 
-from .constants import DrawingViewOrientationConstants, FoldTypeConstants, RenderModeConstants
+from .constants import (
+    BreakLinePairDirConstants,
+    BreakLinePairTypeConstants,
+    DrawingViewOrientationConstants,
+    FoldTypeConstants,
+    HoleTableType,
+    RenderModeConstants,
+)
 
 
 class ExportManager:
@@ -1702,7 +1709,9 @@ class ExportManager:
             parent_view = dvs.Item(parent_view_index + 1)
 
             try:
-                _feature = dvs.AddByDetailEnvelope(parent_view, center_x, center_y, radius, x, y, scale)
+                _feature = dvs.AddByDetailEnvelope(
+                    parent_view, center_x, center_y, radius, x, y, scale
+                )
                 if _feature is None:
                     return {"error": "Feature creation failed: COM returned None"}
             except Exception:
@@ -2385,7 +2394,9 @@ class ExportManager:
             # If config specified, try AddWithConfiguration
             if config is not None:
                 try:
-                    _feature = dvs.AddAssemblyViewWithConfiguration(model_link, orient, scale, x, y, 0, config)
+                    _feature = dvs.AddAssemblyViewWithConfiguration(
+                        model_link, orient, scale, x, y, 0, config
+                    )
                     if _feature is None:
                         return {"error": "Feature creation failed: COM returned None"}
                     return {
@@ -2480,7 +2491,9 @@ class ExportManager:
             dvs = dyn.Dispatch(dvs_early._oleobj_)
 
             try:
-                _feature = dvs.AddPartViewWithConfiguration(model_link, orient, scale, x, y, 0, configuration)
+                _feature = dvs.AddPartViewWithConfiguration(
+                    model_link, orient, scale, x, y, 0, configuration
+                )
                 if _feature is None:
                     return {"error": "Feature creation failed: COM returned None"}
             except Exception:
@@ -3376,6 +3389,1110 @@ class ExportManager:
                 "show": show,
                 "show_dimensions": show_dimensions,
                 "show_annotations": show_annotations,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # HOLE TABLES (Draft Sheets)
+    # =================================================================
+
+    def create_hole_table(
+        self,
+        view_index: int = 0,
+        table_type: str = "byDrawingView",
+        callout_type: int = 1,
+        x: float = 0.15,
+        y: float = 0.25,
+    ) -> dict[str, Any]:
+        """
+        Create a hole callout table on a drawing view.
+
+        Uses sheet.HoleTables2.Add() to generate a table listing hole
+        locations and sizes for a drawing view.
+
+        Args:
+            view_index: 0-based index of the drawing view
+            table_type: 'byDrawingView', 'byUserSelection', or 'byFeature'
+            callout_type: Hole callout format (1-4)
+            x: Table X position on sheet (meters)
+            y: Table Y position on sheet (meters)
+
+        Returns:
+            Dict with status and table info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dvs = sheet.DrawingViews
+            if dvs.Count == 0:
+                return {"error": "No drawing views on active sheet"}
+
+            if view_index < 0 or view_index >= dvs.Count:
+                return {"error": f"Invalid view index: {view_index}. Count: {dvs.Count}"}
+
+            dv = dvs.Item(view_index + 1)  # COM is 1-indexed
+
+            type_map = {
+                "byDrawingView": HoleTableType.igByDrawingView,
+                "byUserSelection": HoleTableType.igByUserSelection,
+                "byFeature": HoleTableType.igByFeature,
+            }
+            ht_type = type_map.get(table_type)
+            if ht_type is None:
+                valid = ", ".join(type_map.keys())
+                return {"error": f"Invalid table_type: {table_type}. Valid: {valid}"}
+
+            if callout_type < 1 or callout_type > 4:
+                return {"error": f"Invalid callout_type: {callout_type}. Valid: 1-4"}
+
+            hole_tables = sheet.HoleTables2
+            _table = hole_tables.Add(dv, ht_type, callout_type, x, y)
+            if _table is None:
+                return {"error": "Hole table creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "hole_table",
+                "table_type": table_type,
+                "callout_type": callout_type,
+                "view_index": view_index,
+                "position": [x, y],
+                "total_hole_tables": hole_tables.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_hole_table_info(self, table_index: int = 0) -> dict[str, Any]:
+        """
+        Query hole table properties.
+
+        Returns row/column counts, position, and annotation details
+        from the HoleTable2 interface.
+
+        Args:
+            table_index: 0-based index into HoleTables2 collection
+
+        Returns:
+            Dict with hole table properties
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            hole_tables = sheet.HoleTables2
+            if hole_tables.Count == 0:
+                return {"error": "No hole tables on active sheet"}
+
+            if table_index < 0 or table_index >= hole_tables.Count:
+                return {"error": f"Invalid table index: {table_index}. Count: {hole_tables.Count}"}
+
+            ht = hole_tables.Item(table_index + 1)
+
+            info: dict[str, Any] = {
+                "status": "ok",
+                "table_index": table_index,
+                "total_hole_tables": hole_tables.Count,
+            }
+
+            with contextlib.suppress(Exception):
+                info["row_count"] = ht.RowCount
+            with contextlib.suppress(Exception):
+                info["column_count"] = ht.ColumnCount
+            with contextlib.suppress(Exception):
+                info["title"] = ht.Title
+            with contextlib.suppress(Exception):
+                info["origin_x"] = ht.OriginX
+            with contextlib.suppress(Exception):
+                info["origin_y"] = ht.OriginY
+
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def delete_hole_table(self, table_index: int = 0) -> dict[str, Any]:
+        """
+        Remove a hole table from the active draft sheet.
+
+        Args:
+            table_index: 0-based index into HoleTables2 collection
+
+        Returns:
+            Dict with status
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            hole_tables = sheet.HoleTables2
+            if hole_tables.Count == 0:
+                return {"error": "No hole tables on active sheet"}
+
+            if table_index < 0 or table_index >= hole_tables.Count:
+                return {"error": f"Invalid table index: {table_index}. Count: {hole_tables.Count}"}
+
+            ht = hole_tables.Item(table_index + 1)
+            ht.Delete()
+
+            return {
+                "status": "deleted",
+                "table_index": table_index,
+                "remaining_hole_tables": hole_tables.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # BEND TABLES (Draft Sheets - Sheet Metal)
+    # =================================================================
+
+    def create_bend_table(
+        self,
+        view_index: int = 0,
+        x: float = 0.15,
+        y: float = 0.25,
+    ) -> dict[str, Any]:
+        """
+        Create a sheet metal bend table on a drawing view.
+
+        Uses sheet.DraftBendTables.Add() to generate a table listing
+        bend angles and radii for a sheet metal part.
+
+        Args:
+            view_index: 0-based index of the drawing view
+            x: Table X position on sheet (meters)
+            y: Table Y position on sheet (meters)
+
+        Returns:
+            Dict with status and table info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dvs = sheet.DrawingViews
+            if dvs.Count == 0:
+                return {"error": "No drawing views on active sheet"}
+
+            if view_index < 0 or view_index >= dvs.Count:
+                return {"error": f"Invalid view index: {view_index}. Count: {dvs.Count}"}
+
+            dv = dvs.Item(view_index + 1)
+
+            bend_tables = sheet.DraftBendTables
+            _table = bend_tables.Add(dv, x, y)
+            if _table is None:
+                return {"error": "Bend table creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "bend_table",
+                "view_index": view_index,
+                "position": [x, y],
+                "total_bend_tables": bend_tables.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_bend_table_info(self, table_index: int = 0) -> dict[str, Any]:
+        """
+        Query bend table properties.
+
+        Returns row/column counts and other details from the
+        DraftBendTable interface.
+
+        Args:
+            table_index: 0-based index into DraftBendTables collection
+
+        Returns:
+            Dict with bend table properties
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+
+            if not hasattr(sheet, "DraftBendTables"):
+                return {"error": "DraftBendTables collection not available on active sheet"}
+
+            bend_tables = sheet.DraftBendTables
+            if bend_tables.Count == 0:
+                return {"error": "No bend tables on active sheet"}
+
+            if table_index < 0 or table_index >= bend_tables.Count:
+                return {"error": f"Invalid table index: {table_index}. Count: {bend_tables.Count}"}
+
+            bt = bend_tables.Item(table_index + 1)
+
+            info: dict[str, Any] = {
+                "status": "ok",
+                "table_index": table_index,
+                "total_bend_tables": bend_tables.Count,
+            }
+
+            with contextlib.suppress(Exception):
+                info["row_count"] = bt.RowCount
+            with contextlib.suppress(Exception):
+                info["column_count"] = bt.ColumnCount
+            with contextlib.suppress(Exception):
+                info["title"] = bt.Title
+            with contextlib.suppress(Exception):
+                info["origin_x"] = bt.OriginX
+            with contextlib.suppress(Exception):
+                info["origin_y"] = bt.OriginY
+
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # PARTS LIST MANIPULATION (Draft Sheets)
+    # =================================================================
+
+    def _get_parts_list(self, list_index: int = 0) -> tuple[Any, Any, dict[str, Any] | None]:
+        """Resolve a PartsList item by 0-based index.
+
+        Returns (parts_list_item, parts_lists_collection, error_dict).
+        If error_dict is not None, return it immediately from the caller.
+        """
+        doc = self.doc_manager.get_active_document()
+
+        if not hasattr(doc, "Sheets"):
+            return None, None, {"error": "Active document is not a draft document"}
+
+        sheet = doc.ActiveSheet
+        parts_lists = sheet.PartsLists if hasattr(sheet, "PartsLists") else None
+        if parts_lists is None:
+            parts_lists = doc.PartsLists if hasattr(doc, "PartsLists") else None
+        if parts_lists is None:
+            return None, None, {"error": "PartsLists collection not available"}
+
+        if parts_lists.Count == 0:
+            return None, None, {"error": "No parts lists on active sheet"}
+
+        if list_index < 0 or list_index >= parts_lists.Count:
+            return (
+                None,
+                None,
+                {"error": f"Invalid list index: {list_index}. Count: {parts_lists.Count}"},
+            )
+
+        return parts_lists.Item(list_index + 1), parts_lists, None
+
+    def get_parts_list_info(self, list_index: int = 0) -> dict[str, Any]:
+        """
+        Read parts list cell data and column info.
+
+        Uses the PartsList interface to read row/column counts,
+        headers, and cell values.
+
+        Args:
+            list_index: 0-based index into PartsLists collection
+
+        Returns:
+            Dict with parts list properties and cell data
+        """
+        try:
+            pl, parts_lists, err = self._get_parts_list(list_index)
+            if err is not None:
+                return err
+
+            info: dict[str, Any] = {
+                "status": "ok",
+                "list_index": list_index,
+                "total_parts_lists": parts_lists.Count,
+            }
+
+            with contextlib.suppress(Exception):
+                info["row_count"] = pl.RowCount
+            with contextlib.suppress(Exception):
+                info["column_count"] = pl.ColumnCount
+            with contextlib.suppress(Exception):
+                info["title"] = pl.Title
+
+            # Read headers (row 0) if accessible
+            headers = []
+            col_count = info.get("column_count", 0)
+            for c in range(col_count):
+                with contextlib.suppress(Exception):
+                    headers.append(pl.Cell(0, c + 1))
+            if headers:
+                info["headers"] = headers
+
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_parts_list_cell(
+        self,
+        row: int,
+        column: int,
+        value: str,
+        list_index: int = 0,
+    ) -> dict[str, Any]:
+        """
+        Write a value to a specific cell in a parts list.
+
+        Uses PartsList.Cell(row, column) = value.
+
+        Args:
+            row: 0-based row index
+            column: 0-based column index
+            value: String value to set
+            list_index: 0-based index into PartsLists collection
+
+        Returns:
+            Dict with status
+        """
+        try:
+            pl, _parts_lists, err = self._get_parts_list(list_index)
+            if err is not None:
+                return err
+
+            # COM uses 1-based indices for cells
+            pl.Cell(row + 1, column + 1, value)
+
+            return {
+                "status": "updated",
+                "row": row,
+                "column": column,
+                "value": value,
+                "list_index": list_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def sort_parts_list(
+        self,
+        column: int,
+        ascending: bool = True,
+        list_index: int = 0,
+    ) -> dict[str, Any]:
+        """
+        Sort a parts list by a column.
+
+        Uses PartsList.Sort(column, order).
+
+        Args:
+            column: 0-based column index to sort by
+            ascending: True for ascending, False for descending
+            list_index: 0-based index into PartsLists collection
+
+        Returns:
+            Dict with status
+        """
+        try:
+            pl, _parts_lists, err = self._get_parts_list(list_index)
+            if err is not None:
+                return err
+
+            # Sort: 1-based column, order (0=ascending, 1=descending)
+            order = 0 if ascending else 1
+            pl.Sort(column + 1, order)
+
+            return {
+                "status": "sorted",
+                "column": column,
+                "ascending": ascending,
+                "list_index": list_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # BROKEN VIEWS (Draft Drawing Views)
+    # =================================================================
+
+    def add_break_line(
+        self,
+        view_index: int,
+        break_type: str = "Straight",
+        direction: str = "Vertical",
+        gap_start: float = 0.05,
+        gap_end: float = 0.10,
+    ) -> dict[str, Any]:
+        """
+        Add a break line to a drawing view.
+
+        Uses DrawingView.BreakLinePairs.Add() to insert break lines
+        that shorten a view by removing a section.
+
+        Args:
+            view_index: 0-based index of the drawing view
+            break_type: 'Straight', 'Cylindrical', 'ShortBreak', 'LongBreak',
+                        or 'ShortCurvedBreak'
+            direction: 'Vertical' or 'Horizontal'
+            gap_start: Start position of the break gap (meters)
+            gap_end: End position of the break gap (meters)
+
+        Returns:
+            Dict with status and break line info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dvs = sheet.DrawingViews
+            if dvs.Count == 0:
+                return {"error": "No drawing views on active sheet"}
+
+            if view_index < 0 or view_index >= dvs.Count:
+                return {"error": f"Invalid view index: {view_index}. Count: {dvs.Count}"}
+
+            dv = dvs.Item(view_index + 1)
+
+            type_map = {
+                "Straight": BreakLinePairTypeConstants.igStraight,
+                "Cylindrical": BreakLinePairTypeConstants.igCylindrical,
+                "ShortBreak": BreakLinePairTypeConstants.igShortBreak,
+                "LongBreak": BreakLinePairTypeConstants.igLongBreak,
+                "ShortCurvedBreak": BreakLinePairTypeConstants.igShortCurvedBreak,
+            }
+            bl_type = type_map.get(break_type)
+            if bl_type is None:
+                valid = ", ".join(type_map.keys())
+                return {"error": f"Invalid break_type: {break_type}. Valid: {valid}"}
+
+            dir_map = {
+                "Vertical": BreakLinePairDirConstants.igVertical,
+                "Horizontal": BreakLinePairDirConstants.igHorizontal,
+            }
+            bl_dir = dir_map.get(direction)
+            if bl_dir is None:
+                valid = ", ".join(dir_map.keys())
+                return {"error": f"Invalid direction: {direction}. Valid: {valid}"}
+
+            break_pairs = dv.BreakLinePairs
+            _pair = break_pairs.Add(bl_type, bl_dir, gap_start, gap_end)
+            if _pair is None:
+                return {"error": "Break line creation failed: COM returned None"}
+
+            return {
+                "status": "added",
+                "type": "break_line",
+                "break_type": break_type,
+                "direction": direction,
+                "gap_start": gap_start,
+                "gap_end": gap_end,
+                "view_index": view_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # DIMENSION STYLES (Draft)
+    # =================================================================
+
+    def create_dimension_style(self, style_name: str) -> dict[str, Any]:
+        """
+        Create a named dimension style.
+
+        Uses DimensionStyles.Add() on the active draft document.
+
+        Args:
+            style_name: Name for the new dimension style
+
+        Returns:
+            Dict with status and style info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "DimensionStyles"):
+                return {"error": "DimensionStyles not available (requires draft document)"}
+
+            styles = doc.DimensionStyles
+            _style = styles.Add(style_name)
+            if _style is None:
+                return {"error": "Dimension style creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "dimension_style",
+                "name": style_name,
+                "total_styles": styles.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_dimension_style(self, style_name: str) -> dict[str, Any]:
+        """
+        Query dimension style properties.
+
+        Reads properties from the DimensionStyle interface (188 properties).
+
+        Args:
+            style_name: Name of the dimension style to query
+
+        Returns:
+            Dict with style properties
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "DimensionStyles"):
+                return {"error": "DimensionStyles not available (requires draft document)"}
+
+            styles = doc.DimensionStyles
+
+            # Find the style by name
+            style = None
+            for i in range(1, styles.Count + 1):
+                s = styles.Item(i)
+                with contextlib.suppress(Exception):
+                    if s.Name == style_name:
+                        style = s
+                        break
+
+            if style is None:
+                return {"error": f"Dimension style not found: {style_name}"}
+
+            info: dict[str, Any] = {
+                "status": "ok",
+                "name": style_name,
+            }
+
+            # Read commonly-used properties
+            with contextlib.suppress(Exception):
+                info["text_height"] = style.TextHeight
+            with contextlib.suppress(Exception):
+                info["text_font"] = style.TextFont
+            with contextlib.suppress(Exception):
+                info["decimal_places"] = style.DecimalPlaces
+            with contextlib.suppress(Exception):
+                info["angular_unit"] = style.AngularUnit
+            with contextlib.suppress(Exception):
+                info["linear_unit"] = style.LinearUnit
+            with contextlib.suppress(Exception):
+                info["dual_units"] = style.DualUnits
+            with contextlib.suppress(Exception):
+                info["tolerance_type"] = style.ToleranceType
+
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def apply_dimension_style(
+        self,
+        style_name: str,
+        dimension_indices: list[int] | None = None,
+    ) -> dict[str, Any]:
+        """
+        Apply a named dimension style to dimensions on the active sheet.
+
+        If dimension_indices is None, applies to all dimensions on the sheet.
+
+        Args:
+            style_name: Name of the dimension style to apply
+            dimension_indices: Optional list of 0-based dimension indices.
+                               If None, applies to all dimensions.
+
+        Returns:
+            Dict with status and count of dimensions updated
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "DimensionStyles"):
+                return {"error": "DimensionStyles not available (requires draft document)"}
+
+            styles = doc.DimensionStyles
+
+            # Find the style by name
+            style = None
+            for i in range(1, styles.Count + 1):
+                s = styles.Item(i)
+                with contextlib.suppress(Exception):
+                    if s.Name == style_name:
+                        style = s
+                        break
+
+            if style is None:
+                return {"error": f"Dimension style not found: {style_name}"}
+
+            sheet = doc.ActiveSheet
+            dims = sheet.Dimensions
+            if dims.Count == 0:
+                return {"error": "No dimensions on active sheet"}
+
+            applied_count = 0
+            if dimension_indices is None:
+                # Apply to all dimensions
+                for i in range(1, dims.Count + 1):
+                    with contextlib.suppress(Exception):
+                        dim = dims.Item(i)
+                        dim.Style = style
+                        applied_count += 1
+            else:
+                for idx in dimension_indices:
+                    if 0 <= idx < dims.Count:
+                        with contextlib.suppress(Exception):
+                            dim = dims.Item(idx + 1)
+                            dim.Style = style
+                            applied_count += 1
+
+            return {
+                "status": "applied",
+                "style_name": style_name,
+                "dimensions_updated": applied_count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # EXTENDED DIMENSIONS (Draft Sheets)
+    # =================================================================
+
+    def add_chamfer_dimension(
+        self,
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        dim_x: float | None = None,
+        dim_y: float | None = None,
+    ) -> dict[str, Any]:
+        """
+        Add a chamfer dimension annotation.
+
+        Places a chamfer callout by selecting two edges at the given
+        coordinates and positioning the dimension text.
+
+        Args:
+            x1: First edge point X (meters)
+            y1: First edge point Y (meters)
+            x2: Second edge point X (meters)
+            y2: Second edge point Y (meters)
+            dim_x: Dimension text X position (meters, defaults to midpoint)
+            dim_y: Dimension text Y position (meters, defaults to offset)
+
+        Returns:
+            Dict with status and dimension info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dims = sheet.Dimensions
+
+            if dim_x is None:
+                dim_x = (x1 + x2) / 2.0
+            if dim_y is None:
+                dim_y = max(y1, y2) + 0.01
+
+            _dim = dims.AddChamferDimension(x1, y1, x2, y2, dim_x, dim_y)
+            if _dim is None:
+                return {"error": "Chamfer dimension creation failed: COM returned None"}
+
+            return {
+                "status": "added",
+                "type": "chamfer_dimension",
+                "edge1": [x1, y1],
+                "edge2": [x2, y2],
+                "text_position": [dim_x, dim_y],
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_arc_length_dimension(
+        self,
+        x: float,
+        y: float,
+        dim_x: float | None = None,
+        dim_y: float | None = None,
+    ) -> dict[str, Any]:
+        """
+        Add an arc length dimension annotation.
+
+        Selects an arc near (x, y) and places the arc length dimension.
+
+        Args:
+            x: Arc selection point X (meters)
+            y: Arc selection point Y (meters)
+            dim_x: Dimension text X position (meters, defaults to x)
+            dim_y: Dimension text Y position (meters, defaults to offset)
+
+        Returns:
+            Dict with status and dimension info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dims = sheet.Dimensions
+
+            if dim_x is None:
+                dim_x = x
+            if dim_y is None:
+                dim_y = y + 0.01
+
+            _dim = dims.AddArcLengthDimension(x, y, dim_x, dim_y)
+            if _dim is None:
+                return {"error": "Arc length dimension creation failed: COM returned None"}
+
+            return {
+                "status": "added",
+                "type": "arc_length_dimension",
+                "arc_point": [x, y],
+                "text_position": [dim_x, dim_y],
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_coordinate_dimension(
+        self,
+        origin_x: float,
+        origin_y: float,
+        point_x: float,
+        point_y: float,
+        dim_x: float | None = None,
+        dim_y: float | None = None,
+    ) -> dict[str, Any]:
+        """
+        Add a coordinate dimension annotation.
+
+        Places a coordinate dimension showing X/Y distance from origin.
+
+        Args:
+            origin_x: Origin X coordinate (meters)
+            origin_y: Origin Y coordinate (meters)
+            point_x: Target point X (meters)
+            point_y: Target point Y (meters)
+            dim_x: Dimension text X position (meters, defaults to point_x)
+            dim_y: Dimension text Y position (meters, defaults to offset)
+
+        Returns:
+            Dict with status and dimension info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dims = sheet.Dimensions
+
+            if dim_x is None:
+                dim_x = point_x
+            if dim_y is None:
+                dim_y = point_y + 0.01
+
+            _dim = dims.AddCoordinateDimension(origin_x, origin_y, point_x, point_y, dim_x, dim_y)
+            if _dim is None:
+                return {"error": "Coordinate dimension creation failed: COM returned None"}
+
+            return {
+                "status": "added",
+                "type": "coordinate_dimension",
+                "origin": [origin_x, origin_y],
+                "point": [point_x, point_y],
+                "text_position": [dim_x, dim_y],
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_curve_length_dimension(
+        self,
+        x: float,
+        y: float,
+        dim_x: float | None = None,
+        dim_y: float | None = None,
+    ) -> dict[str, Any]:
+        """
+        Add a curve length dimension annotation.
+
+        Selects a curve near (x, y) and places the total length dimension.
+
+        Args:
+            x: Curve selection point X (meters)
+            y: Curve selection point Y (meters)
+            dim_x: Dimension text X position (meters, defaults to x)
+            dim_y: Dimension text Y position (meters, defaults to offset)
+
+        Returns:
+            Dict with status and dimension info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+            dims = sheet.Dimensions
+
+            if dim_x is None:
+                dim_x = x
+            if dim_y is None:
+                dim_y = y + 0.01
+
+            _dim = dims.AddCurveLengthDimension(x, y, dim_x, dim_y)
+            if _dim is None:
+                return {"error": "Curve length dimension creation failed: COM returned None"}
+
+            return {
+                "status": "added",
+                "type": "curve_length_dimension",
+                "curve_point": [x, y],
+                "text_position": [dim_x, dim_y],
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # SMART FRAME INFO / EDITING (Title Block)
+    # =================================================================
+
+    def get_smart_frame_info(self, frame_index: int = 0) -> dict[str, Any]:
+        """
+        Read smart frame (title block) field values.
+
+        Reads fields and properties from a SmartFrame2d object on
+        the active draft sheet.
+
+        Args:
+            frame_index: 0-based index into SmartFrames2d collection
+
+        Returns:
+            Dict with smart frame properties and field values
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "ActiveSheet"):
+                return {"error": "Active document is not a draft"}
+
+            sheet = doc.ActiveSheet
+
+            if not hasattr(sheet, "SmartFrames2d"):
+                return {"error": "SmartFrames2d collection not available on active sheet"}
+
+            frames = sheet.SmartFrames2d
+            if frames.Count == 0:
+                return {"error": "No smart frames on active sheet"}
+
+            if frame_index < 0 or frame_index >= frames.Count:
+                return {"error": f"Invalid frame index: {frame_index}. Count: {frames.Count}"}
+
+            sf = frames.Item(frame_index + 1)
+
+            info: dict[str, Any] = {
+                "status": "ok",
+                "frame_index": frame_index,
+                "total_smart_frames": frames.Count,
+            }
+
+            with contextlib.suppress(Exception):
+                info["style_name"] = sf.StyleName
+            with contextlib.suppress(Exception):
+                info["field_count"] = sf.FieldCount
+
+            # Read field names and values
+            field_count = info.get("field_count", 0)
+            fields = {}
+            for i in range(field_count):
+                with contextlib.suppress(Exception):
+                    name = sf.FieldName(i + 1)
+                    value = sf.FieldValue(i + 1)
+                    fields[name] = value
+            if fields:
+                info["fields"] = fields
+
+            return info
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_smart_frame_field(
+        self,
+        field_name: str,
+        value: str,
+        frame_index: int = 0,
+    ) -> dict[str, Any]:
+        """
+        Set a field value in a smart frame (title block).
+
+        Writes a value to a named field in the SmartFrame2d.
+
+        Args:
+            field_name: Name of the field to set
+            value: Value to write
+            frame_index: 0-based index into SmartFrames2d collection
+
+        Returns:
+            Dict with status
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "ActiveSheet"):
+                return {"error": "Active document is not a draft"}
+
+            sheet = doc.ActiveSheet
+
+            if not hasattr(sheet, "SmartFrames2d"):
+                return {"error": "SmartFrames2d collection not available on active sheet"}
+
+            frames = sheet.SmartFrames2d
+            if frames.Count == 0:
+                return {"error": "No smart frames on active sheet"}
+
+            if frame_index < 0 or frame_index >= frames.Count:
+                return {"error": f"Invalid frame index: {frame_index}. Count: {frames.Count}"}
+
+            sf = frames.Item(frame_index + 1)
+
+            # Find the field index by name, then set its value
+            field_count = 0
+            with contextlib.suppress(Exception):
+                field_count = sf.FieldCount
+
+            found = False
+            for i in range(field_count):
+                with contextlib.suppress(Exception):
+                    name = sf.FieldName(i + 1)
+                    if name == field_name:
+                        sf.FieldValue(i + 1, value)
+                        found = True
+                        break
+
+            if not found:
+                return {"error": f"Field not found: {field_name}"}
+
+            return {
+                "status": "updated",
+                "field_name": field_name,
+                "value": value,
+                "frame_index": frame_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # DATUM ANNOTATIONS (Draft)
+    # =================================================================
+
+    def add_draft_datum_frame(
+        self,
+        x: float,
+        y: float,
+        datum_label: str = "A",
+    ) -> dict[str, Any]:
+        """
+        Add a datum frame annotation in draft context.
+
+        Places a datum identifier (Feature Indicator) at the given
+        coordinates on the active draft sheet.
+
+        Args:
+            x: Datum frame X position (meters)
+            y: Datum frame Y position (meters)
+            datum_label: Datum identifier letter (e.g. 'A', 'B', 'C')
+
+        Returns:
+            Dict with status and datum info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            sheet = doc.ActiveSheet
+
+            # Try DatumFrames collection on sheet
+            datum_frames = None
+            if hasattr(sheet, "DatumFrames"):
+                datum_frames = sheet.DatumFrames
+            elif hasattr(sheet, "FeatCtrlFrames"):
+                datum_frames = sheet.FeatCtrlFrames
+
+            if datum_frames is None:
+                return {"error": "DatumFrames collection not available on active sheet"}
+
+            _datum = datum_frames.Add(x, y, datum_label)
+            if _datum is None:
+                return {"error": "Datum frame creation failed: COM returned None"}
+
+            return {
+                "status": "added",
+                "type": "datum_frame",
+                "label": datum_label,
+                "position": [x, y],
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # EMF EXPORT (Draft Sheet)
+    # =================================================================
+
+    def export_emf_sheet(
+        self,
+        file_path: str,
+        sheet_index: int | None = None,
+    ) -> dict[str, Any]:
+        """
+        Export a specific sheet as EMF (Enhanced Metafile).
+
+        Uses Sheet.SaveAsEnhancedMetafile() to export vector graphics.
+
+        Args:
+            file_path: Output EMF file path
+            sheet_index: 0-based sheet index (None = active sheet)
+
+        Returns:
+            Dict with status and file info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "Sheets"):
+                return {"error": "Active document is not a draft document"}
+
+            if not file_path.lower().endswith(".emf"):
+                file_path += ".emf"
+
+            if sheet_index is not None:
+                sheets = doc.Sheets
+                if sheet_index < 0 or sheet_index >= sheets.Count:
+                    return {"error": f"Invalid sheet index: {sheet_index}. Count: {sheets.Count}"}
+                sheet = sheets.Item(sheet_index + 1)
+            else:
+                sheet = doc.ActiveSheet
+
+            sheet.SaveAsEnhancedMetafile(file_path)
+
+            return {
+                "status": "exported",
+                "format": "EMF",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
             }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
