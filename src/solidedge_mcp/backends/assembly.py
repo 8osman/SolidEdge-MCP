@@ -27,23 +27,6 @@ _FEATURE_NAMES_FILE = Path.home() / ".solidedge_mcp_feature_cache.json"
 class AssemblyManager:
     """Manages assembly operations"""
 
-    # Relation3dTypeConstants from constant.tlb
-    RELATION_TYPE_NAMES: dict[int, str] = {
-        0: "Ground",
-        1: "Axial",
-        2: "Planar",
-        3: "Connect",
-        4: "Angle",
-        5: "Tangent",
-        6: "Cam",
-        7: "Gear",
-        8: "ParallelAxis",
-        9: "Center",
-    }
-
-    # Relation3dOrientationConstants: NotSpecified=0, Align=1, Antialign=2
-    ORIENT_MAP: dict[str, int] = {"Align": 1, "Antialign": 2, "NotSpecified": 0}
-
     def __init__(self, document_manager, sketch_manager=None):
         self.doc_manager = document_manager
         self.sketch_manager = sketch_manager  # Optional; needed for assembly features
@@ -596,6 +579,20 @@ class AssemblyManager:
             relations = doc.Relations3d
             relation_list = []
 
+            # Relation type constants
+            type_names = {
+                0: "Ground",
+                1: "Axial",
+                2: "Planar",
+                3: "Connect",
+                4: "Angle",
+                5: "Tangent",
+                6: "Cam",
+                7: "Gear",
+                8: "ParallelAxis",
+                9: "Center",
+            }
+
             for i in range(1, relations.Count + 1):
                 try:
                     rel = relations.Item(i)
@@ -603,7 +600,7 @@ class AssemblyManager:
 
                     try:
                         rel_info["type"] = rel.Type
-                        rel_info["type_name"] = self.RELATION_TYPE_NAMES.get(rel.Type, f"Unknown({rel.Type})")
+                        rel_info["type_name"] = type_names.get(rel.Type, f"Unknown({rel.Type})")
                     except Exception:
                         pass
 
@@ -1286,10 +1283,6 @@ class AssemblyManager:
             Dict with status
         """
         try:
-            for name, val in [("red", red), ("green", green), ("blue", blue)]:
-                if not (0 <= val <= 255):
-                    return {"error": f"{name} must be 0-255, got {val}"}
-
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Occurrences"):
@@ -1679,11 +1672,24 @@ class AssemblyManager:
 
             rel = relations.Item(relation_index + 1)
 
+            type_names = {
+                0: "Ground",
+                1: "Axial",
+                2: "Planar",
+                3: "Connect",
+                4: "Angle",
+                5: "Tangent",
+                6: "Cam",
+                7: "Gear",
+                8: "ParallelAxis",
+                9: "Center",
+            }
+
             info = {"relation_index": relation_index}
 
             with contextlib.suppress(Exception):
                 info["type"] = rel.Type
-                info["type_name"] = self.RELATION_TYPE_NAMES.get(rel.Type, f"Unknown({rel.Type})")
+                info["type_name"] = type_names.get(rel.Type, f"Unknown({rel.Type})")
             with contextlib.suppress(Exception):
                 info["status"] = rel.Status
             with contextlib.suppress(Exception):
@@ -1801,7 +1807,8 @@ class AssemblyManager:
             if err:
                 return err
 
-            orient_val = self.ORIENT_MAP.get(orientation, 0)
+            orient_map = {"Align": 1, "Antialign": 2, "NotSpecified": 0}
+            orient_val = orient_map.get(orientation, 0)
 
             relations = doc.Relations3d
             _feature = relations.AddPlanar(occ1, occ2, offset, orient_val)
@@ -1844,7 +1851,8 @@ class AssemblyManager:
             if err:
                 return err
 
-            orient_val = self.ORIENT_MAP.get(orientation, 0)
+            orient_map = {"Align": 1, "Antialign": 2, "NotSpecified": 0}
+            orient_val = orient_map.get(orientation, 0)
 
             relations = doc.Relations3d
             _feature = relations.AddAxial(occ1, occ2, orient_val)
@@ -4633,5 +4641,166 @@ class AssemblyManager:
                 result["_persistent_stale"] = prev_session
 
             return {"status": "success", "features": result}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # ========================================================================
+    # ASSEMBLY GROUPS
+    # ========================================================================
+
+    def list_assembly_groups(self) -> dict[str, Any]:
+        """
+        List all component groups in the active assembly.
+
+        Accesses doc.AssemblyGroups collection from the assembly document.
+
+        Returns:
+            Dict with count and list of group summaries (name, member count).
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "AssemblyGroups"):
+                return {
+                    "error": "Active document does not support "
+                    "assembly groups (not an assembly?)"
+                }
+
+            groups_collection = doc.AssemblyGroups
+            count = groups_collection.Count
+
+            groups = []
+            for i in range(1, count + 1):
+                grp = groups_collection.Item(i)
+                info: dict[str, Any] = {"index": i - 1}
+                with contextlib.suppress(Exception):
+                    info["name"] = grp.Name
+                with contextlib.suppress(Exception):
+                    info["member_count"] = grp.Members.Count
+                groups.append(info)
+
+            return {"status": "success", "count": count, "groups": groups}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_assembly_group_info(self, group_index: int) -> dict[str, Any]:
+        """
+        Get details of an assembly group by 0-based index.
+
+        Returns the group name and lists the member occurrences.
+
+        Args:
+            group_index: 0-based index of the group.
+
+        Returns:
+            Dict with group name, member count, and member details.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "AssemblyGroups"):
+                return {
+                    "error": "Active document does not support "
+                    "assembly groups (not an assembly?)"
+                }
+
+            groups_collection = doc.AssemblyGroups
+            if group_index < 0 or group_index >= groups_collection.Count:
+                return {
+                    "error": f"Group index {group_index} out of range "
+                    f"(0..{groups_collection.Count - 1})"
+                }
+
+            grp = groups_collection.Item(group_index + 1)  # 1-based COM
+
+            info: dict[str, Any] = {"index": group_index}
+            with contextlib.suppress(Exception):
+                info["name"] = grp.Name
+
+            # Read members
+            members = []
+            with contextlib.suppress(Exception):
+                mem_collection = grp.Members
+                for j in range(1, mem_collection.Count + 1):
+                    mem = mem_collection.Item(j)
+                    mem_info: dict[str, Any] = {"member_index": j - 1}
+                    with contextlib.suppress(Exception):
+                        mem_info["name"] = mem.Name
+                    with contextlib.suppress(Exception):
+                        mem_info["file_name"] = mem.OccurrenceFileName
+                    members.append(mem_info)
+
+            info["member_count"] = len(members)
+            info["members"] = members
+
+            return {"status": "success", **info}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_assembly_group(
+        self, name: str, component_indices: list[int]
+    ) -> dict[str, Any]:
+        """
+        Create a named group of assembly components.
+
+        Accesses doc.AssemblyGroups.Add(name) then adds occurrences
+        from the Occurrences collection by index.
+
+        Args:
+            name: Display name for the new group.
+            component_indices: List of 0-based occurrence indices to include.
+
+        Returns:
+            Dict with status and created group details.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "AssemblyGroups"):
+                return {
+                    "error": "Active document does not support "
+                    "assembly groups (not an assembly?)"
+                }
+
+            if not hasattr(doc, "Occurrences"):
+                return {"error": "Active document has no Occurrences collection"}
+
+            occurrences = doc.Occurrences
+            occ_count = occurrences.Count
+
+            # Validate indices
+            invalid = [i for i in component_indices if i < 0 or i >= occ_count]
+            if invalid:
+                return {
+                    "error": f"Invalid component indices: {invalid} "
+                    f"(valid range 0..{occ_count - 1})"
+                }
+
+            groups_collection = doc.AssemblyGroups
+
+            # Create the group
+            grp = groups_collection.Add(name)
+            if grp is None:
+                return {"error": "Failed to create assembly group (COM returned None)"}
+
+            # Add members
+            added = []
+            for idx in component_indices:
+                occ = occurrences.Item(idx + 1)  # 1-based COM
+                with contextlib.suppress(Exception):
+                    grp.Members.Add(occ)
+                    occ_name = ""
+                    with contextlib.suppress(Exception):
+                        occ_name = occ.Name
+                    added.append({"index": idx, "name": occ_name})
+
+            result_name = ""
+            with contextlib.suppress(Exception):
+                result_name = grp.Name
+
+            return {
+                "status": "created",
+                "name": result_name,
+                "members_added": len(added),
+                "members": added,
+                "total_groups": groups_collection.Count,
+            }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

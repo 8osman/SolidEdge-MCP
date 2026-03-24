@@ -185,21 +185,21 @@ def create_helix_sync(pitch: float, height: float, revolutions: float | None = N
 
 
 def create_helix_thin_wall(
-    pitch: float, height: float, wall_thickness: float, revolutions: float | None = None
+    pitch: float, height: float, wall_thickness: float, revolutions: float = None
 ) -> dict:
     """Create a thin-walled helix feature."""
     return feature_manager.create_helix_thin_wall(pitch, height, wall_thickness, revolutions)
 
 
 def create_helix_sync_thin_wall(
-    pitch: float, height: float, wall_thickness: float, revolutions: float | None = None
+    pitch: float, height: float, wall_thickness: float, revolutions: float = None
 ) -> dict:
     """Create a synchronous thin-walled helix feature."""
     return feature_manager.create_helix_sync_thin_wall(pitch, height, wall_thickness, revolutions)
 
 
 def create_helix_cutout(
-    pitch: float, height: float, revolutions: float | None = None, direction: str = "Right"
+    pitch: float, height: float, revolutions: float = None, direction: str = "Right"
 ) -> dict:
     """Create a helical cutout."""
     return feature_manager.create_helix_cutout(pitch, height, revolutions, direction)
@@ -356,7 +356,8 @@ def create_hole(
     y: float,
     diameter: float,
     depth: float = 0.0,
-    # hole_type and plane_index are not yet supported by the backend
+    hole_type: str = "Simple",
+    plane_index: int = 1,
     direction: str = "Normal",
 ) -> dict:
     """Create a hole at coordinates (meters)."""
@@ -503,8 +504,8 @@ def create_flange(
     edge_index: int,
     flange_length: float,
     side: str = "Right",
-    inside_radius: float | None = None,
-    bend_angle: float | None = None,
+    inside_radius: float = None,
+    bend_angle: float = None,
 ) -> dict:
     """Create a flange on an edge."""
     return feature_manager.create_flange(
@@ -671,6 +672,27 @@ def add_by_construction() -> dict:
 def add_body_by_tag(tag: str) -> dict:
     """Add a body by tag reference."""
     return feature_manager.add_body_by_tag(tag)
+
+
+# === Boolean Operations ===
+
+
+def boolean_unite(target_body_index: int = 0, tool_body_index: int = 1) -> dict:
+    """Unite (combine) two solid bodies into a single body. Requires a multi-body part."""
+    return feature_manager.boolean_unite(target_body_index, tool_body_index)
+
+
+def boolean_subtract(target_body_index: int = 0, tool_body_index: int = 1) -> dict:
+    """Subtract tool body from target body (Boolean cut). Requires a multi-body part."""
+    return feature_manager.boolean_subtract(target_body_index, tool_body_index)
+
+
+def boolean_intersect(target_body_index: int = 0, tool_body_index: int = 1) -> dict:
+    """Keep only the common volume between two bodies (Boolean intersect).
+
+    Requires a multi-body part.
+    """
+    return feature_manager.boolean_intersect(target_body_index, tool_body_index)
 
 
 # === Simplification ===
@@ -988,7 +1010,7 @@ def create_helix_from_to_thin_wall(
 
 
 def create_helix_cutout_sync(
-    pitch: float, height: float, revolutions: float | None = None, direction: str = "Right"
+    pitch: float, height: float, revolutions: float = None, direction: str = "Right"
 ) -> dict:
     """Create a synchronous helical cutout."""
     return feature_manager.create_helix_cutout_sync(pitch, height, revolutions, direction)
@@ -1649,7 +1671,7 @@ def recognize_and_create_patterns(tolerance: float = 0.001) -> dict:
 
 def create_loft_with_guide_curves(
     guide_edge_indices: list[int],
-    profile_indices: list[int] | None = None,
+    profile_indices: list[int] = None,
 ) -> dict:
     """
     Create a loft feature guided by curve edges.
@@ -1973,5 +1995,9 @@ def register(mcp):
     mcp.tool()(add_part_configuration)
     mcp.tool()(apply_part_configuration)
     mcp.tool()(delete_part_configuration)
+    # Boolean Operations (3)
+    mcp.tool()(boolean_unite)
+    mcp.tool()(boolean_subtract)
+    mcp.tool()(boolean_intersect)
     # Diagnostics
     mcp.tool(name="diagnose_feature")(diagnose_feature_tool)

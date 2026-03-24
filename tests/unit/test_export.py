@@ -139,6 +139,374 @@ class TestExportFlatDxf:
 
 
 # ============================================================================
+# DWG EXPORT
+# ============================================================================
+
+
+class TestExportDwg:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_dwg("C:/output/test.dwg")
+        assert result["status"] == "exported"
+        assert result["format"] == "DWG"
+        assert result["path"] == "C:/output/test.dwg"
+        doc.SaveAs.assert_called_once_with("C:/output/test.dwg")
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.export_to_dwg("C:/output/test.dwg")
+        assert "error" in result
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_dwg("C:/output/test")
+        assert result["path"] == "C:/output/test.dwg"
+
+    def test_preserves_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_dwg("C:/output/test.dwg")
+        assert result["path"] == "C:/output/test.dwg"
+
+    def test_alias(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_dwg("C:/output/test.dwg")
+        assert result["status"] == "exported"
+
+
+# ============================================================================
+# SAT EXPORT
+# ============================================================================
+
+
+class TestExportSat:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_sat("C:/output/test.sat")
+        assert result["status"] == "exported"
+        assert result["format"] == "SAT"
+        assert result["path"] == "C:/output/test.sat"
+        doc.SaveAs.assert_called_once_with("C:/output/test.sat")
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.export_to_sat("C:/output/test.sat")
+        assert "error" in result
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_sat("C:/output/test")
+        assert result["path"] == "C:/output/test.sat"
+
+    def test_alias(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_sat("C:/output/test.sat")
+        assert result["status"] == "exported"
+
+
+# ============================================================================
+# VRML EXPORT
+# ============================================================================
+
+
+class TestExportVrml:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_vrml("C:/output/test.wrl")
+        assert result["status"] == "exported"
+        assert result["format"] == "VRML"
+        assert result["path"] == "C:/output/test.wrl"
+        doc.SaveAs.assert_called_once_with("C:/output/test.wrl")
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.export_to_vrml("C:/output/test.wrl")
+        assert "error" in result
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_vrml("C:/output/test")
+        assert result["path"] == "C:/output/test.wrl"
+
+    def test_accepts_vrml_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_vrml("C:/output/test.vrml")
+        assert result["path"] == "C:/output/test.vrml"
+
+    def test_alias(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_vrml("C:/output/test.wrl")
+        assert result["status"] == "exported"
+
+
+# ============================================================================
+# U3D EXPORT
+# ============================================================================
+
+
+class TestExportU3d:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_u3d("C:/output/test.u3d")
+        assert result["status"] == "exported"
+        assert result["format"] == "U3D"
+        assert result["path"] == "C:/output/test.u3d"
+        doc.SaveAs.assert_called_once_with("C:/output/test.u3d")
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.export_to_u3d("C:/output/test.u3d")
+        assert "error" in result
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_u3d("C:/output/test")
+        assert result["path"] == "C:/output/test.u3d"
+
+    def test_alias(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_u3d("C:/output/test.u3d")
+        assert result["status"] == "exported"
+
+
+# ============================================================================
+# PLMXML EXPORT
+# ============================================================================
+
+
+class TestExportPlmxml:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_plmxml("C:/output/test.plmxml")
+        assert result["status"] == "exported"
+        assert result["format"] == "PLMXML"
+        assert result["path"] == "C:/output/test.plmxml"
+        doc.SaveAs.assert_called_once_with("C:/output/test.plmxml")
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.export_to_plmxml("C:/output/test.plmxml")
+        assert "error" in result
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_to_plmxml("C:/output/test")
+        assert result["path"] == "C:/output/test.plmxml"
+
+    def test_alias(self, export_mgr):
+        em, doc = export_mgr
+        result = em.export_plmxml("C:/output/test.plmxml")
+        assert result["status"] == "exported"
+
+
+# ============================================================================
+# EMF EXPORT (Draft only)
+# ============================================================================
+
+
+class TestExportEmf:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        result = em.export_to_emf("C:/output/test.emf")
+        assert result["status"] == "exported"
+        assert result["format"] == "EMF"
+        assert result["path"] == "C:/output/test.emf"
+        sheet.SaveAsEnhancedMetafile.assert_called_once_with("C:/output/test.emf")
+
+    def test_not_draft_document(self, export_mgr):
+        em, doc = export_mgr
+        del doc.ActiveSheet
+
+        result = em.export_to_emf("C:/output/test.emf")
+        assert "error" in result
+        assert "draft" in result["error"].lower()
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.export_to_emf("C:/output/test.emf")
+        assert "error" in result
+
+    def test_adds_extension(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        result = em.export_to_emf("C:/output/test")
+        assert result["path"] == "C:/output/test.emf"
+
+    def test_alias(self, export_mgr):
+        em, doc = export_mgr
+        sheet = MagicMock()
+        doc.ActiveSheet = sheet
+
+        result = em.export_emf("C:/output/test.emf")
+        assert result["status"] == "exported"
+
+
+# ============================================================================
+# SAVE COPY AS
+# ============================================================================
+
+
+class TestSaveCopyAs:
+    def test_success(self, export_mgr):
+        em, doc = export_mgr
+        doc.FullName = "C:/original/part.par"
+
+        result = em.save_copy_as("C:/copies/part_copy.par")
+        assert result["status"] == "saved_copy"
+        assert result["copy_path"] == "C:/copies/part_copy.par"
+        assert result["original_path"] == "C:/original/part.par"
+        doc.SaveCopyAs.assert_called_once_with("C:/copies/part_copy.par")
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.save_copy_as("C:/copies/part_copy.par")
+        assert "error" in result
+
+    def test_com_error(self, export_mgr):
+        em, doc = export_mgr
+        doc.SaveCopyAs.side_effect = Exception("COM Error: SaveCopyAs failed")
+        result = em.save_copy_as("C:/copies/part_copy.par")
+        assert "error" in result
+
+
+# ============================================================================
+# SAVE BODY AS
+# ============================================================================
+
+
+class TestSaveBodyAs:
+    def test_success_part(self, export_mgr):
+        em, doc = export_mgr
+        model = MagicMock()
+        model.Name = "Model_1"
+        body = MagicMock()
+        model.Body = body
+
+        models = MagicMock()
+        models.Count = 1
+        models.Item.return_value = model
+        doc.Models = models
+
+        result = em.save_body_as(0, "C:/output/body.par", "part")
+        assert result["status"] == "saved_body"
+        assert result["body_index"] == 0
+        assert result["body_name"] == "Model_1"
+        assert result["format"] == "part"
+        body.SaveBody.assert_called_once_with("C:/output/body.par", 0)
+
+    def test_success_parasolid_text(self, export_mgr):
+        em, doc = export_mgr
+        model = MagicMock()
+        model.Name = "Model_1"
+        body = MagicMock()
+        model.Body = body
+
+        models = MagicMock()
+        models.Count = 1
+        models.Item.return_value = model
+        doc.Models = models
+
+        result = em.save_body_as(0, "C:/output/body.x_t", "parasolid_text")
+        assert result["status"] == "saved_body"
+        assert result["format"] == "parasolid_text"
+        body.SaveBody.assert_called_once_with("C:/output/body.x_t", 2)
+
+    def test_success_sheetmetal(self, export_mgr):
+        em, doc = export_mgr
+        model = MagicMock()
+        model.Name = "Body_SM"
+        body = MagicMock()
+        model.Body = body
+
+        models = MagicMock()
+        models.Count = 1
+        models.Item.return_value = model
+        doc.Models = models
+
+        result = em.save_body_as(0, "C:/output/body.psm", "sheetmetal")
+        assert result["status"] == "saved_body"
+        body.SaveBody.assert_called_once_with("C:/output/body.psm", 1)
+
+    def test_success_parasolid_binary(self, export_mgr):
+        em, doc = export_mgr
+        model = MagicMock()
+        model.Name = "Body_1"
+        body = MagicMock()
+        model.Body = body
+
+        models = MagicMock()
+        models.Count = 1
+        models.Item.return_value = model
+        doc.Models = models
+
+        result = em.save_body_as(0, "C:/output/body.x_b", "parasolid_binary")
+        assert result["status"] == "saved_body"
+        body.SaveBody.assert_called_once_with("C:/output/body.x_b", 3)
+
+    def test_invalid_format(self, export_mgr):
+        em, doc = export_mgr
+        models = MagicMock()
+        models.Count = 1
+        doc.Models = models
+
+        result = em.save_body_as(0, "C:/output/body.xyz", "invalid_format")
+        assert "error" in result
+        assert "invalid_format" in result["error"]
+
+    def test_index_out_of_range(self, export_mgr):
+        em, doc = export_mgr
+        models = MagicMock()
+        models.Count = 1
+        doc.Models = models
+
+        result = em.save_body_as(5, "C:/output/body.par", "part")
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_negative_index(self, export_mgr):
+        em, doc = export_mgr
+        models = MagicMock()
+        models.Count = 1
+        doc.Models = models
+
+        result = em.save_body_as(-1, "C:/output/body.par", "part")
+        assert "error" in result
+
+    def test_no_active_document(self, export_mgr):
+        em, doc = export_mgr
+        em.doc_manager.get_active_document.side_effect = Exception("No active document")
+        result = em.save_body_as(0, "C:/output/body.par", "part")
+        assert "error" in result
+
+    def test_uses_1_based_index(self, export_mgr):
+        """Verify that 0-based tool index is converted to 1-based COM index."""
+        em, doc = export_mgr
+        model = MagicMock()
+        model.Name = "Model_2"
+        body = MagicMock()
+        model.Body = body
+
+        models = MagicMock()
+        models.Count = 3
+        models.Item.return_value = model
+        doc.Models = models
+
+        em.save_body_as(2, "C:/output/body.par", "part")
+        models.Item.assert_called_with(3)  # 0-based 2 -> 1-based 3
+
+
+# ============================================================================
 # DOCUMENT MANAGEMENT (activate, undo, redo)
 # ============================================================================
 

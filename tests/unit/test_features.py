@@ -5938,3 +5938,140 @@ class TestCreateSlotSyncMultiBody:
         result = feature_mgr.create_slot_sync_multi_body(0.005, 0.01, "Reverse")
         assert result["status"] == "created"
         assert result["direction"] == "Reverse"
+
+@pytest.fixture
+def boolean_managers():
+    """Create mock managers with a multi-body part (2 models) for boolean tests."""
+    doc_mgr = MagicMock()
+    sketch_mgr = MagicMock()
+
+    doc = MagicMock()
+    doc_mgr.get_active_document.return_value = doc
+
+    models = MagicMock()
+    models.Count = 2
+
+    model0 = MagicMock()
+    model1 = MagicMock()
+    body0 = MagicMock()
+    body1 = MagicMock()
+    model0.Body = body0
+    model1.Body = body1
+    model0.BooleanFeatures = MagicMock()
+
+    # _perform_feature_call checks len(list(model.Features)) before/after.
+    # Simulate feature count increasing from 1 to 2 after the call.
+    call_count = {"n": 0}
+    feat_before = [MagicMock()]
+    feat_after = [MagicMock(), MagicMock()]
+
+    def features_iter():
+        call_count["n"] += 1
+        return iter(feat_before) if call_count["n"] <= 1 else iter(feat_after)
+
+    model0.Features.__iter__ = lambda self: features_iter()
+
+    # 1-based COM indexing
+    models.Item.side_effect = lambda i: {1: model0, 2: model1}[i]
+    doc.Models = models
+
+    sketch_mgr.get_active_sketch.return_value = None
+    sketch_mgr.get_accumulated_profiles.return_value = []
+
+    return doc_mgr, sketch_mgr, doc, models, model0, model1, body0, body1
+
+
+@pytest.fixture
+def boolean_feature_mgr(boolean_managers):
+    """Create FeatureManager with multi-body mocks."""
+    from solidedge_mcp.backends.features import FeatureManager
+
+    doc_mgr, sketch_mgr, *_ = boolean_managers
+    return FeatureManager(doc_mgr, sketch_mgr)
+
+
+class TestBooleanUnite:
+    def test_success(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, _, model0, model1, body0, body1 = boolean_managers
+        result = boolean_feature_mgr.boolean_unite(0, 1)
+        assert result["status"] == "created"
+        assert result["type"] == "boolean_unite"
+        assert result["target_body_index"] == 0
+        assert result["tool_body_index"] == 1
+        model0.BooleanFeatures.Add.assert_called_once_with(3, body0, body1)
+
+    def test_not_enough_bodies(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, models, _, _, _, _ = boolean_managers
+        models.Count = 1
+        result = boolean_feature_mgr.boolean_unite(0, 1)
+        assert "error" in result
+        assert "at least 2 bodies" in result["error"]
+
+    def test_same_body_index(self, boolean_feature_mgr, boolean_managers):
+        result = boolean_feature_mgr.boolean_unite(0, 0)
+        assert "error" in result
+        assert "must be different" in result["error"]
+
+    def test_target_out_of_range(self, boolean_feature_mgr, boolean_managers):
+        result = boolean_feature_mgr.boolean_unite(5, 1)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_tool_out_of_range(self, boolean_feature_mgr, boolean_managers):
+        result = boolean_feature_mgr.boolean_unite(0, 5)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_com_exception(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, _, model0, _, _, _ = boolean_managers
+        model0.BooleanFeatures.Add.side_effect = Exception("COM error")
+        result = boolean_feature_mgr.boolean_unite(0, 1)
+        assert "error" in result
+
+
+class TestBooleanSubtract:
+    def test_success(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, _, model0, model1, body0, body1 = boolean_managers
+        result = boolean_feature_mgr.boolean_subtract(0, 1)
+        assert result["status"] == "created"
+        assert result["type"] == "boolean_subtract"
+        assert result["target_body_index"] == 0
+        assert result["tool_body_index"] == 1
+        model0.BooleanFeatures.Add.assert_called_once_with(2, body0, body1)
+
+    def test_not_enough_bodies(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, models, _, _, _, _ = boolean_managers
+        models.Count = 1
+        result = boolean_feature_mgr.boolean_subtract(0, 1)
+        assert "error" in result
+        assert "at least 2 bodies" in result["error"]
+
+    def test_com_exception(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, _, model0, _, _, _ = boolean_managers
+        model0.BooleanFeatures.Add.side_effect = Exception("COM error")
+        result = boolean_feature_mgr.boolean_subtract(0, 1)
+        assert "error" in result
+
+
+class TestBooleanIntersect:
+    def test_success(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, _, model0, model1, body0, body1 = boolean_managers
+        result = boolean_feature_mgr.boolean_intersect(0, 1)
+        assert result["status"] == "created"
+        assert result["type"] == "boolean_intersect"
+        assert result["target_body_index"] == 0
+        assert result["tool_body_index"] == 1
+        model0.BooleanFeatures.Add.assert_called_once_with(1, body0, body1)
+
+    def test_not_enough_bodies(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, models, _, _, _, _ = boolean_managers
+        models.Count = 1
+        result = boolean_feature_mgr.boolean_intersect(0, 1)
+        assert "error" in result
+        assert "at least 2 bodies" in result["error"]
+
+    def test_com_exception(self, boolean_feature_mgr, boolean_managers):
+        _, _, _, _, model0, _, _, _ = boolean_managers
+        model0.BooleanFeatures.Add.side_effect = Exception("COM error")
+        result = boolean_feature_mgr.boolean_intersect(0, 1)
+        assert "error" in result

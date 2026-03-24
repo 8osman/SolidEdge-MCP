@@ -2180,3 +2180,204 @@ class TestGetOccurrence:
         result = am.get_occurrence(99999)
         assert "error" in result
         assert "ID not found" in result["error"]
+
+
+# ============================================================================
+# ASSEMBLY GROUPS
+# ============================================================================
+
+
+class TestListAssemblyGroups:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        grp1 = MagicMock()
+        grp1.Name = "Group A"
+        grp1.Members.Count = 3
+
+        grp2 = MagicMock()
+        grp2.Name = "Group B"
+        grp2.Members.Count = 1
+
+        groups = MagicMock()
+        groups.Count = 2
+        groups.Item.side_effect = lambda i: [None, grp1, grp2][i]
+        doc.AssemblyGroups = groups
+
+        result = am.list_assembly_groups()
+        assert result["status"] == "success"
+        assert result["count"] == 2
+        assert result["groups"][0]["name"] == "Group A"
+        assert result["groups"][0]["member_count"] == 3
+        assert result["groups"][1]["name"] == "Group B"
+        assert result["groups"][1]["index"] == 1
+
+    def test_empty(self, asm_mgr):
+        am, doc = asm_mgr
+        groups = MagicMock()
+        groups.Count = 0
+        doc.AssemblyGroups = groups
+
+        result = am.list_assembly_groups()
+        assert result["status"] == "success"
+        assert result["count"] == 0
+        assert result["groups"] == []
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.AssemblyGroups
+
+        result = am.list_assembly_groups()
+        assert "error" in result
+
+
+class TestGetAssemblyGroupInfo:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        mem1 = MagicMock()
+        mem1.Name = "Part_1"
+        mem1.OccurrenceFileName = "C:/parts/part1.par"
+
+        mem2 = MagicMock()
+        mem2.Name = "Part_2"
+        mem2.OccurrenceFileName = "C:/parts/part2.par"
+
+        mem_collection = MagicMock()
+        mem_collection.Count = 2
+        mem_collection.Item.side_effect = lambda j: [None, mem1, mem2][j]
+
+        grp = MagicMock()
+        grp.Name = "TestGroup"
+        grp.Members = mem_collection
+
+        groups = MagicMock()
+        groups.Count = 1
+        groups.Item.return_value = grp
+        doc.AssemblyGroups = groups
+
+        result = am.get_assembly_group_info(0)
+        assert result["status"] == "success"
+        assert result["name"] == "TestGroup"
+        assert result["member_count"] == 2
+        assert result["members"][0]["name"] == "Part_1"
+        assert result["members"][1]["file_name"] == "C:/parts/part2.par"
+
+    def test_out_of_range(self, asm_mgr):
+        am, doc = asm_mgr
+        groups = MagicMock()
+        groups.Count = 1
+        doc.AssemblyGroups = groups
+
+        result = am.get_assembly_group_info(5)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_negative_index(self, asm_mgr):
+        am, doc = asm_mgr
+        groups = MagicMock()
+        groups.Count = 2
+        doc.AssemblyGroups = groups
+
+        result = am.get_assembly_group_info(-1)
+        assert "error" in result
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.AssemblyGroups
+
+        result = am.get_assembly_group_info(0)
+        assert "error" in result
+
+
+class TestCreateAssemblyGroup:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+
+        occ1 = MagicMock()
+        occ1.Name = "Bolt_1"
+        occ2 = MagicMock()
+        occ2.Name = "Bolt_2"
+
+        occurrences = MagicMock()
+        occurrences.Count = 3
+        occurrences.Item.side_effect = lambda i: [None, occ1, occ2, MagicMock()][i]
+        doc.Occurrences = occurrences
+
+        grp = MagicMock()
+        grp.Name = "Bolts"
+        grp.Members = MagicMock()
+
+        groups = MagicMock()
+        groups.Add.return_value = grp
+        groups.Count = 1
+        doc.AssemblyGroups = groups
+
+        result = am.create_assembly_group("Bolts", [0, 1])
+        assert result["status"] == "created"
+        assert result["name"] == "Bolts"
+        assert result["members_added"] == 2
+        groups.Add.assert_called_once_with("Bolts")
+
+    def test_invalid_indices(self, asm_mgr):
+        am, doc = asm_mgr
+
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        doc.Occurrences = occurrences
+
+        groups = MagicMock()
+        doc.AssemblyGroups = groups
+
+        result = am.create_assembly_group("Bad", [0, 5, 10])
+        assert "error" in result
+        assert "Invalid component indices" in result["error"]
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        doc.Occurrences = occurrences
+
+        groups = MagicMock()
+        groups.Add.return_value = None
+        doc.AssemblyGroups = groups
+
+        result = am.create_assembly_group("Failed", [0])
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.AssemblyGroups
+
+        result = am.create_assembly_group("Test", [0])
+        assert "error" in result
+
+    def test_no_occurrences(self, asm_mgr):
+        am, doc = asm_mgr
+        groups = MagicMock()
+        doc.AssemblyGroups = groups
+        del doc.Occurrences
+
+        result = am.create_assembly_group("Test", [0])
+        assert "error" in result
+
+    def test_empty_indices(self, asm_mgr):
+        am, doc = asm_mgr
+
+        occurrences = MagicMock()
+        occurrences.Count = 2
+        doc.Occurrences = occurrences
+
+        grp = MagicMock()
+        grp.Name = "Empty"
+        grp.Members = MagicMock()
+
+        groups = MagicMock()
+        groups.Add.return_value = grp
+        groups.Count = 1
+        doc.AssemblyGroups = groups
+
+        result = am.create_assembly_group("Empty", [])
+        assert result["status"] == "created"
+        assert result["members_added"] == 0

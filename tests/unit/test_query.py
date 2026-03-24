@@ -690,7 +690,7 @@ class TestSetBodyColor:
         assert result["hex"] == "#ff0000"
         model.Body.Style.SetForegroundColor.assert_called_once_with(255, 0, 0)
 
-    def test_rejects_out_of_range_values(self, query_mgr):
+    def test_clamps_values(self, query_mgr):
         qm, doc = query_mgr
 
         model = MagicMock()
@@ -700,8 +700,9 @@ class TestSetBodyColor:
         doc.Models = models
 
         result = qm.set_body_color(300, -10, 128)
-        assert "error" in result
-        assert "0-255" in result["error"]
+        assert result["color"]["red"] == 255
+        assert result["color"]["green"] == 0
+        assert result["color"]["blue"] == 128
 
     def test_no_model(self, query_mgr):
         qm, doc = query_mgr
@@ -4031,4 +4032,272 @@ class TestGetEdgeCurvature:
         _model, _face, _edge = _setup_face_edge(doc)
 
         result = qm.get_edge_curvature(0, 99)
+        assert "error" in result
+
+
+# ============================================================================
+# COORDINATE SYSTEMS
+# ============================================================================
+
+
+class TestListCoordinateSystems:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        cs1 = MagicMock()
+        cs1.Name = "CS1"
+        cs2 = MagicMock()
+        cs2.Name = "CS2"
+
+        cs_collection = MagicMock()
+        cs_collection.Count = 2
+        cs_collection.Item.side_effect = lambda i: [None, cs1, cs2][i]
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.list_coordinate_systems()
+        assert result["status"] == "success"
+        assert result["count"] == 2
+        assert result["coordinate_systems"][0]["name"] == "CS1"
+        assert result["coordinate_systems"][1]["name"] == "CS2"
+        assert result["coordinate_systems"][0]["index"] == 0
+
+    def test_empty(self, query_mgr):
+        qm, doc = query_mgr
+        cs_collection = MagicMock()
+        cs_collection.Count = 0
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.list_coordinate_systems()
+        assert result["status"] == "success"
+        assert result["count"] == 0
+        assert result["coordinate_systems"] == []
+
+    def test_no_coordinate_systems_attr(self, query_mgr):
+        qm, doc = query_mgr
+        del doc.CoordinateSystems
+
+        result = qm.list_coordinate_systems()
+        assert "error" in result
+
+
+class TestGetCoordinateSystemInfo:
+    def test_success_with_name(self, query_mgr):
+        qm, doc = query_mgr
+        cs = MagicMock()
+        cs.Name = "MyCS"
+        cs.OriginX = 0.1
+        cs.OriginY = 0.2
+        cs.OriginZ = 0.3
+
+        cs_collection = MagicMock()
+        cs_collection.Count = 1
+        cs_collection.Item.return_value = cs
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.get_coordinate_system_info(0)
+        assert result["status"] == "success"
+        assert result["name"] == "MyCS"
+        assert result["index"] == 0
+
+    def test_out_of_range(self, query_mgr):
+        qm, doc = query_mgr
+        cs_collection = MagicMock()
+        cs_collection.Count = 1
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.get_coordinate_system_info(5)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_negative_index(self, query_mgr):
+        qm, doc = query_mgr
+        cs_collection = MagicMock()
+        cs_collection.Count = 2
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.get_coordinate_system_info(-1)
+        assert "error" in result
+
+    def test_no_coordinate_systems_attr(self, query_mgr):
+        qm, doc = query_mgr
+        del doc.CoordinateSystems
+
+        result = qm.get_coordinate_system_info(0)
+        assert "error" in result
+
+
+class TestCreateCoordinateSystem:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        cs = MagicMock()
+        cs.Name = "NewCS"
+
+        cs_collection = MagicMock()
+        cs_collection.AddNonGeometryBased.return_value = cs
+        cs_collection.Count = 1
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.create_coordinate_system(0.1, 0.2, 0.3, name="NewCS")
+        assert result["status"] == "created"
+        assert result["name"] == "NewCS"
+        assert result["origin"] == [0.1, 0.2, 0.3]
+        cs_collection.AddNonGeometryBased.assert_called_once_with(0.1, 0.2, 0.3)
+
+    def test_fallback_to_add(self, query_mgr):
+        qm, doc = query_mgr
+        cs = MagicMock()
+        cs.Name = "FallbackCS"
+
+        cs_collection = MagicMock(spec=["Add", "Count"])
+        cs_collection.Add.return_value = cs
+        cs_collection.Count = 1
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.create_coordinate_system(0.0, 0.0, 0.0)
+        assert result["status"] == "created"
+        cs_collection.Add.assert_called_once_with(0.0, 0.0, 0.0)
+
+    def test_com_returns_none(self, query_mgr):
+        qm, doc = query_mgr
+        cs_collection = MagicMock()
+        cs_collection.AddNonGeometryBased.return_value = None
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.create_coordinate_system(0.0, 0.0, 0.0)
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_no_coordinate_systems_attr(self, query_mgr):
+        qm, doc = query_mgr
+        del doc.CoordinateSystems
+
+        result = qm.create_coordinate_system(0.0, 0.0, 0.0)
+        assert "error" in result
+
+    def test_name_assignment(self, query_mgr):
+        qm, doc = query_mgr
+        cs = MagicMock()
+        cs.Name = "UserName"
+
+        cs_collection = MagicMock()
+        cs_collection.AddNonGeometryBased.return_value = cs
+        cs_collection.Count = 2
+        doc.CoordinateSystems = cs_collection
+
+        result = qm.create_coordinate_system(1.0, 2.0, 3.0, name="UserName")
+        assert result["status"] == "created"
+        assert result["total_count"] == 2
+
+
+# ============================================================================
+# FLAT PATTERN MODEL QUERIES
+# ============================================================================
+
+
+class TestListFlatPatterns:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        fpm1 = MagicMock()
+        fpm1.Name = "FP_Model1"
+        fpm1.IsUpToDate = True
+
+        fpm_collection = MagicMock()
+        fpm_collection.Count = 1
+        fpm_collection.Item.return_value = fpm1
+        doc.FlatPatternModels = fpm_collection
+
+        result = qm.list_flat_patterns()
+        assert result["status"] == "success"
+        assert result["count"] == 1
+        assert result["flat_patterns"][0]["name"] == "FP_Model1"
+        assert result["flat_patterns"][0]["is_up_to_date"] is True
+
+    def test_empty(self, query_mgr):
+        qm, doc = query_mgr
+        fpm_collection = MagicMock()
+        fpm_collection.Count = 0
+        doc.FlatPatternModels = fpm_collection
+
+        result = qm.list_flat_patterns()
+        assert result["status"] == "success"
+        assert result["count"] == 0
+
+    def test_no_flat_pattern_models_attr(self, query_mgr):
+        qm, doc = query_mgr
+        del doc.FlatPatternModels
+
+        result = qm.list_flat_patterns()
+        assert "error" in result
+        assert "sheet metal" in result["error"]
+
+
+class TestGetFlatPatternInfo:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        fpm = MagicMock()
+        fpm.Name = "FPModel"
+        fpm.IsUpToDate = True
+        fpm.Thickness = 0.002
+
+        fp1 = MagicMock()
+        fp1.Name = "Pattern1"
+        fp1.BendCount = 4
+        fp1.FaceCount = 12
+
+        fp_collection = MagicMock()
+        fp_collection.Count = 1
+        fp_collection.Item.return_value = fp1
+        fpm.FlatPatterns = fp_collection
+
+        body = MagicMock()
+        body.GetRange.return_value = ((0.0, 0.0, 0.0), (0.2, 0.15, 0.002))
+        fpm.Body = body
+
+        fpm_collection = MagicMock()
+        fpm_collection.Count = 1
+        fpm_collection.Item.return_value = fpm
+        doc.FlatPatternModels = fpm_collection
+
+        result = qm.get_flat_pattern_info(0)
+        assert result["status"] == "success"
+        assert result["name"] == "FPModel"
+        assert result["thickness"] == 0.002
+        assert result["flat_pattern_count"] == 1
+        assert result["flat_patterns"][0]["bendcount"] == 4
+        assert result["bounding_box"]["flat_width"] == pytest.approx(0.2)
+        assert result["bounding_box"]["flat_height"] == pytest.approx(0.15)
+
+    def test_out_of_range(self, query_mgr):
+        qm, doc = query_mgr
+        fpm_collection = MagicMock()
+        fpm_collection.Count = 1
+        doc.FlatPatternModels = fpm_collection
+
+        result = qm.get_flat_pattern_info(5)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_empty_collection(self, query_mgr):
+        qm, doc = query_mgr
+        fpm_collection = MagicMock()
+        fpm_collection.Count = 0
+        doc.FlatPatternModels = fpm_collection
+
+        result = qm.get_flat_pattern_info(0)
+        assert "error" in result
+        assert "No flat pattern" in result["error"]
+
+    def test_no_flat_pattern_models_attr(self, query_mgr):
+        qm, doc = query_mgr
+        del doc.FlatPatternModels
+
+        result = qm.get_flat_pattern_info(0)
+        assert "error" in result
+
+    def test_negative_index(self, query_mgr):
+        qm, doc = query_mgr
+        fpm_collection = MagicMock()
+        fpm_collection.Count = 2
+        doc.FlatPatternModels = fpm_collection
+
+        result = qm.get_flat_pattern_info(-1)
         assert "error" in result

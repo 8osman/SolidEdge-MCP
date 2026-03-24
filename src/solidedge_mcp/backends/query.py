@@ -14,17 +14,6 @@ from win32com.client import VARIANT
 
 from .constants import FaceQueryConstants, ModelingModeConstants
 
-# Module-level mapping from FaceQueryConstants values to human-readable geometry names.
-# Used by get_face_info and related face-enumeration methods.
-FACE_GEOMETRY_TYPES = {
-    FaceQueryConstants.igQueryPlane: "plane",
-    FaceQueryConstants.igQueryCylinder: "cylinder",
-    FaceQueryConstants.igQueryCone: "cone",
-    FaceQueryConstants.igQuerySphere: "sphere",
-    FaceQueryConstants.igQueryTorus: "torus",
-    FaceQueryConstants.igQuerySpline: "spline",
-}
-
 
 class QueryManager:
     """Manages query and inspection operations"""
@@ -781,9 +770,19 @@ class QueryManager:
             doc, model = self._get_first_model()
             body = model.Body
 
+            # Query type constants (from SE type library)
+            query_types = {
+                6: "plane",  # igQueryPlane
+                10: "cylinder",  # igQueryCylinder
+                7: "cone",  # igQueryCone
+                9: "sphere",  # igQuerySphere
+                8: "torus",  # igQueryTorus
+                5: "spline",  # igQuerySpline
+            }
+
             # Build a set of face indices per geometry type
             geo_type_map = {}  # face_area -> geometry_type (approximate matching)
-            for qval, qname in FACE_GEOMETRY_TYPES.items():
+            for qval, qname in query_types.items():
                 try:
                     typed_faces = body.Faces(qval)
                     for j in range(1, typed_faces.Count + 1):
@@ -1496,15 +1495,13 @@ class QueryManager:
             Dict with status and color info
         """
         try:
-            # Validate RGB values are in 0-255 range
-            for name, value in [("red", red), ("green", green), ("blue", blue)]:
-                if not isinstance(value, int):
-                    return {"error": f"{name} must be an integer, got {type(value).__name__}"}
-                if value < 0 or value > 255:
-                    return {"error": f"{name} must be 0-255, got {value}"}
-
             doc, model = self._get_first_model()
             body = model.Body
+
+            # Clamp values to 0-255
+            red = max(0, min(255, red))
+            green = max(0, min(255, green))
+            blue = max(0, min(255, blue))
 
             style = body.Style
             style.SetForegroundColor(red, green, blue)
@@ -1897,13 +1894,6 @@ class QueryManager:
             Dict with status
         """
         try:
-            # Validate RGB values are in 0-255 range
-            for name, value in [("red", red), ("green", green), ("blue", blue)]:
-                if not isinstance(value, int):
-                    return {"error": f"{name} must be an integer, got {type(value).__name__}"}
-                if value < 0 or value > 255:
-                    return {"error": f"{name} must be 0-255, got {value}"}
-
             doc, model = self._get_first_model()
             body = model.Body
             faces = body.Faces(FaceQueryConstants.igQueryAll)
@@ -4397,5 +4387,271 @@ class QueryManager:
                 "face_index": face_index,
                 "edge_index": edge_index,
             }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # ========================================================================
+    # COORDINATE SYSTEMS
+    # ========================================================================
+
+    def list_coordinate_systems(self) -> dict[str, Any]:
+        """
+        List all named coordinate systems in the active part.
+
+        Accesses doc.CoordinateSystems collection and iterates to return
+        name and index for each coordinate system.
+
+        Returns:
+            Dict with count and list of coordinate system summaries.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "CoordinateSystems"):
+                return {"error": "Active document does not support coordinate systems"}
+
+            cs_collection = doc.CoordinateSystems
+            count = cs_collection.Count
+
+            systems = []
+            for i in range(1, count + 1):
+                cs = cs_collection.Item(i)
+                info: dict[str, Any] = {"index": i - 1, "name": ""}
+                with contextlib.suppress(Exception):
+                    info["name"] = cs.Name
+                systems.append(info)
+
+            return {"status": "success", "count": count, "coordinate_systems": systems}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_coordinate_system_info(self, index: int) -> dict[str, Any]:
+        """
+        Get details of a coordinate system by 0-based index.
+
+        Reads origin position and axis direction vectors from the
+        CoordinateSystem COM object.
+
+        Args:
+            index: 0-based index of the coordinate system.
+
+        Returns:
+            Dict with name, origin (x,y,z), and axis directions.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "CoordinateSystems"):
+                return {"error": "Active document does not support coordinate systems"}
+
+            cs_collection = doc.CoordinateSystems
+            if index < 0 or index >= cs_collection.Count:
+                return {
+                    "error": f"Index {index} out of range (0..{cs_collection.Count - 1})"
+                }
+
+            cs = cs_collection.Item(index + 1)  # 1-based COM
+
+            info: dict[str, Any] = {"index": index}
+
+            with contextlib.suppress(Exception):
+                info["name"] = cs.Name
+
+            # Read origin
+            with contextlib.suppress(Exception):
+                ox = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, [0.0, 0.0, 0.0])
+                cs.GetOrigin(ox)
+                info["origin"] = list(ox)
+
+            # Read axis directions via GetXAxis / GetYAxis / GetZAxis
+            for axis_name, method_name in [
+                ("x_axis", "GetXAxis"),
+                ("y_axis", "GetYAxis"),
+                ("z_axis", "GetZAxis"),
+            ]:
+                with contextlib.suppress(Exception):
+                    arr = VARIANT(pythoncom.VT_ARRAY | pythoncom.VT_R8, [0.0, 0.0, 0.0])
+                    getattr(cs, method_name)(arr)
+                    info[axis_name] = list(arr)
+
+            # Fallback: try property-style access if methods above yielded nothing
+            if "origin" not in info:
+                with contextlib.suppress(Exception):
+                    info["origin"] = [cs.OriginX, cs.OriginY, cs.OriginZ]
+
+            return {"status": "success", **info}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_coordinate_system(
+        self,
+        origin_x: float,
+        origin_y: float,
+        origin_z: float,
+        name: str = "",
+    ) -> dict[str, Any]:
+        """
+        Create a named coordinate system at the given origin.
+
+        Uses CoordinateSystems.AddNonGeometryBased() for a free-standing
+        coordinate system, falling back to CoordinateSystems.Add() if the
+        non-geometry variant is unavailable.
+
+        Args:
+            origin_x: X coordinate of origin in meters.
+            origin_y: Y coordinate of origin in meters.
+            origin_z: Z coordinate of origin in meters.
+            name: Optional display name for the coordinate system.
+
+        Returns:
+            Dict with status and new coordinate system details.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "CoordinateSystems"):
+                return {"error": "Active document does not support coordinate systems"}
+
+            cs_collection = doc.CoordinateSystems
+            cs = None
+
+            # Prefer AddNonGeometryBased (seCoordSysNonGeometryBased = 2)
+            if hasattr(cs_collection, "AddNonGeometryBased"):
+                cs = cs_collection.AddNonGeometryBased(origin_x, origin_y, origin_z)
+            elif hasattr(cs_collection, "Add"):
+                cs = cs_collection.Add(origin_x, origin_y, origin_z)
+            else:
+                return {"error": "No Add method available on CoordinateSystems collection"}
+
+            if cs is None:
+                return {"error": "Failed to create coordinate system (COM returned None)"}
+
+            if name:
+                with contextlib.suppress(Exception):
+                    cs.Name = name
+
+            result_name = ""
+            with contextlib.suppress(Exception):
+                result_name = cs.Name
+
+            return {
+                "status": "created",
+                "name": result_name,
+                "origin": [origin_x, origin_y, origin_z],
+                "total_count": cs_collection.Count,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # ========================================================================
+    # FLAT PATTERN MODEL QUERIES
+    # ========================================================================
+
+    def list_flat_patterns(self) -> dict[str, Any]:
+        """
+        List all flat pattern models in the active sheet metal document.
+
+        Accesses doc.FlatPatternModels collection.
+
+        Returns:
+            Dict with count and list of flat pattern summaries.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "FlatPatternModels"):
+                return {
+                    "error": "Active document does not have FlatPatternModels "
+                    "(is it a sheet metal document?)"
+                }
+
+            fpm_collection = doc.FlatPatternModels
+            count = fpm_collection.Count
+
+            patterns = []
+            for i in range(1, count + 1):
+                fpm = fpm_collection.Item(i)
+                info: dict[str, Any] = {"index": i - 1}
+                with contextlib.suppress(Exception):
+                    info["name"] = fpm.Name
+                with contextlib.suppress(Exception):
+                    info["is_up_to_date"] = bool(fpm.IsUpToDate)
+                patterns.append(info)
+
+            return {"status": "success", "count": count, "flat_patterns": patterns}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def get_flat_pattern_info(self, index: int = 0) -> dict[str, Any]:
+        """
+        Get flat pattern information for a sheet metal document.
+
+        Reads properties from a FlatPatternModel including flat dimensions,
+        bend count, and material properties.
+
+        Args:
+            index: 0-based index of the flat pattern model (default 0).
+
+        Returns:
+            Dict with flat pattern details (dimensions, bend count, etc.).
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            if not hasattr(doc, "FlatPatternModels"):
+                return {
+                    "error": "Active document does not have FlatPatternModels "
+                    "(is it a sheet metal document?)"
+                }
+
+            fpm_collection = doc.FlatPatternModels
+            if fpm_collection.Count == 0:
+                return {"error": "No flat pattern models in the document"}
+
+            if index < 0 or index >= fpm_collection.Count:
+                return {
+                    "error": f"Index {index} out of range (0..{fpm_collection.Count - 1})"
+                }
+
+            fpm = fpm_collection.Item(index + 1)  # 1-based COM
+
+            info: dict[str, Any] = {"index": index}
+
+            # Read common properties with safe access
+            for prop in [
+                "Name",
+                "IsUpToDate",
+            ]:
+                with contextlib.suppress(Exception):
+                    info[prop.lower()] = getattr(fpm, prop)
+
+            # Try to get flat patterns sub-collection
+            with contextlib.suppress(Exception):
+                fp_collection = fpm.FlatPatterns
+                fp_count = fp_collection.Count
+                info["flat_pattern_count"] = fp_count
+
+                flat_items = []
+                for j in range(1, fp_count + 1):
+                    fp = fp_collection.Item(j)
+                    fp_info: dict[str, Any] = {"index": j - 1}
+                    for fprop in ["Name", "BendCount", "FaceCount"]:
+                        with contextlib.suppress(Exception):
+                            fp_info[fprop.lower()] = getattr(fp, fprop)
+                    flat_items.append(fp_info)
+                info["flat_patterns"] = flat_items
+
+            # Try to get bounding box of the flat pattern body
+            with contextlib.suppress(Exception):
+                body = fpm.Body
+                range_data = body.GetRange()
+                min_pt, max_pt = range_data[0], range_data[1]
+                info["bounding_box"] = {
+                    "min": list(min_pt),
+                    "max": list(max_pt),
+                    "flat_width": max_pt[0] - min_pt[0],
+                    "flat_height": max_pt[1] - min_pt[1],
+                }
+
+            # Physical properties
+            with contextlib.suppress(Exception):
+                info["thickness"] = fpm.Thickness
+
+            return {"status": "success", **info}
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

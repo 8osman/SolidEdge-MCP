@@ -199,7 +199,7 @@ def set_variable(name: str, value: float) -> dict:
     return query_manager.set_variable(name, value)
 
 
-def add_variable(name: str, formula: str, units_type: str | None = None) -> dict:
+def add_variable(name: str, formula: str, units_type: str = None) -> dict:
     """Add a new user variable."""
     return query_manager.add_variable(name, formula, units_type)
 
@@ -234,7 +234,7 @@ def copy_variable_to_clipboard(name: str) -> dict:
     return query_manager.copy_variable_to_clipboard(name)
 
 
-def add_variable_from_clipboard(name: str, units_type: str | None = None) -> dict:
+def add_variable_from_clipboard(name: str, units_type: str = None) -> dict:
     """Add a variable from the clipboard (previously copied with copy_variable_to_clipboard)."""
     return query_manager.add_variable_from_clipboard(name, units_type)
 
@@ -321,12 +321,12 @@ def add_layer(name: str) -> dict:
     return query_manager.add_layer(name)
 
 
-def activate_layer(name_or_index: str | int) -> dict:
+def activate_layer(name_or_index) -> dict:
     """Activate a layer by name (str) or 0-based index (int)."""
     return query_manager.activate_layer(name_or_index)
 
 
-def set_layer_properties(name_or_index: str | int, show: bool | None = None, selectable: bool | None = None) -> dict:
+def set_layer_properties(name_or_index, show: bool = None, selectable: bool = None) -> dict:
     """Set layer visibility and selectability properties."""
     return query_manager.set_layer_properties(name_or_index, show, selectable)
 
@@ -439,7 +439,7 @@ def set_variable_formula(name: str, formula: str) -> dict:
 # === Layer Management ===
 
 
-def delete_layer(name_or_index: str | int) -> dict:
+def delete_layer(name_or_index) -> dict:
     """Delete a layer by name (str) or 0-based index (int)."""
     return query_manager.delete_layer(name_or_index)
 
@@ -622,6 +622,39 @@ def get_edge_curvature(face_index: int, edge_index: int, param: float = 0.5) -> 
     return query_manager.get_edge_curvature(face_index, edge_index, param)
 
 
+# === Coordinate Systems ===
+
+
+def list_coordinate_systems() -> dict:
+    """List all named coordinate systems in the active part."""
+    return query_manager.list_coordinate_systems()
+
+
+def get_coordinate_system_info(index: int) -> dict:
+    """Get details of a coordinate system by 0-based index (origin, axes)."""
+    return query_manager.get_coordinate_system_info(index)
+
+
+def create_coordinate_system(
+    origin_x: float, origin_y: float, origin_z: float, name: str = ""
+) -> dict:
+    """Create a named coordinate system at the given origin (meters)."""
+    return query_manager.create_coordinate_system(origin_x, origin_y, origin_z, name)
+
+
+# === Flat Pattern Model Queries ===
+
+
+def list_flat_patterns() -> dict:
+    """List all flat pattern models in the active sheet metal document."""
+    return query_manager.list_flat_patterns()
+
+
+def get_flat_pattern_info(index: int = 0) -> dict:
+    """Get flat pattern info (dimensions, bend count) for a sheet metal document."""
+    return query_manager.get_flat_pattern_info(index)
+
+
 # === Registration ===
 
 
@@ -752,3 +785,10 @@ def register(mcp):
     mcp.tool()(get_bspline_curve_info)
     mcp.tool()(get_bspline_surface_info)
     mcp.tool()(get_edge_curvature)
+    # Coordinate Systems
+    mcp.tool()(list_coordinate_systems)
+    mcp.tool()(get_coordinate_system_info)
+    mcp.tool()(create_coordinate_system)
+    # Flat Pattern Model Queries
+    mcp.tool()(list_flat_patterns)
+    mcp.tool()(get_flat_pattern_info)

@@ -9,22 +9,7 @@ import os
 import traceback
 from typing import Any
 
-import win32com.client.dynamic as dyn
-
 from .constants import DrawingViewOrientationConstants, FoldTypeConstants, RenderModeConstants
-
-# Module-level mapping from orientation name to DrawingViewOrientationConstants value.
-# Used by create_drawing, add_assembly_drawing_view, and related methods.
-VIEW_ORIENT_MAP = {
-    "Front": DrawingViewOrientationConstants.Front,
-    "Back": DrawingViewOrientationConstants.Back,
-    "Top": DrawingViewOrientationConstants.Top,
-    "Bottom": DrawingViewOrientationConstants.Bottom,
-    "Right": DrawingViewOrientationConstants.Right,
-    "Left": DrawingViewOrientationConstants.Left,
-    "Isometric": DrawingViewOrientationConstants.Isometric,
-    "Iso": DrawingViewOrientationConstants.Isometric,
-}
 
 
 class ExportManager:
@@ -165,6 +150,8 @@ class ExportManager:
             Dict with status and drawing info
         """
         try:
+            import win32com.client.dynamic as dyn
+
             source_doc = self.doc_manager.get_active_document()
             app = self.doc_manager.connection.get_application()
 
@@ -182,6 +169,17 @@ class ExportManager:
 
             if views is None:
                 views = ["Front", "Top", "Right", "Isometric"]
+
+            view_orient_map = {
+                "Front": DrawingViewOrientationConstants.Front,
+                "Back": DrawingViewOrientationConstants.Back,
+                "Top": DrawingViewOrientationConstants.Top,
+                "Bottom": DrawingViewOrientationConstants.Bottom,
+                "Right": DrawingViewOrientationConstants.Right,
+                "Left": DrawingViewOrientationConstants.Left,
+                "Isometric": DrawingViewOrientationConstants.Isometric,
+                "Iso": DrawingViewOrientationConstants.Isometric,
+            }
 
             # Create a new draft document
             if template and os.path.exists(template):
@@ -210,7 +208,7 @@ class ExportManager:
 
             views_added = []
             for i, view_name in enumerate(views[:4]):
-                orient = VIEW_ORIENT_MAP.get(view_name)
+                orient = view_orient_map.get(view_name)
                 if orient is None:
                     continue
 
@@ -291,6 +289,8 @@ class ExportManager:
             Dict with status and view info
         """
         try:
+            import win32com.client.dynamic as dyn
+
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Sheets"):
@@ -304,9 +304,21 @@ class ExportManager:
 
             model_link = doc.ModelLinks.Item(1)
 
-            orient = VIEW_ORIENT_MAP.get(orientation)
+            # View orientation constants
+            view_orient_map = {
+                "Front": 5,
+                "Back": 8,
+                "Top": 6,
+                "Bottom": 9,
+                "Right": 7,
+                "Left": 10,
+                "Isometric": 12,
+                "Iso": 12,
+            }
+
+            orient = view_orient_map.get(orientation)
             if orient is None:
-                valid = ", ".join(VIEW_ORIENT_MAP.keys())
+                valid = ", ".join(view_orient_map.keys())
                 return {"error": f"Invalid orientation: {orientation}. Valid: {valid}"}
 
             sheet = doc.ActiveSheet
@@ -528,6 +540,293 @@ class ExportManager:
             return {
                 "status": "exported",
                 "format": "Flat DXF",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def export_to_dwg(self, file_path: str) -> dict[str, Any]:
+        """
+        Export the active document to AutoCAD DWG format.
+
+        DWG is the native binary format for AutoCAD. Useful for interoperability
+        with AutoCAD-based workflows and downstream 2D drafting.
+
+        Args:
+            file_path: Output file path (will append .dwg if missing)
+
+        Returns:
+            Dict with status and export info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not file_path.lower().endswith(".dwg"):
+                file_path += ".dwg"
+
+            doc.SaveAs(file_path)
+
+            return {
+                "status": "exported",
+                "format": "DWG",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def export_to_sat(self, file_path: str) -> dict[str, Any]:
+        """
+        Export the active document to ACIS SAT format.
+
+        SAT is a neutral 3D solid modeling format used by many CAD systems.
+        Useful for exchanging solid geometry with ACIS-kernel based applications.
+
+        Args:
+            file_path: Output file path (will append .sat if missing)
+
+        Returns:
+            Dict with status and export info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not file_path.lower().endswith(".sat"):
+                file_path += ".sat"
+
+            doc.SaveAs(file_path)
+
+            return {
+                "status": "exported",
+                "format": "SAT",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def export_to_vrml(self, file_path: str) -> dict[str, Any]:
+        """
+        Export the active document to VRML (Virtual Reality Modeling Language) format.
+
+        VRML (.wrl) is used for 3D web content and visualization.
+        Produces a triangulated mesh representation of the model.
+
+        Args:
+            file_path: Output file path (will append .wrl if missing)
+
+        Returns:
+            Dict with status and export info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not file_path.lower().endswith((".wrl", ".vrml")):
+                file_path += ".wrl"
+
+            doc.SaveAs(file_path)
+
+            return {
+                "status": "exported",
+                "format": "VRML",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def export_to_u3d(self, file_path: str) -> dict[str, Any]:
+        """
+        Export the active document to Universal 3D (U3D) format.
+
+        U3D files can be embedded in 3D PDFs for interactive viewing.
+        Useful for creating rich PDF documentation with rotatable 3D content.
+
+        Args:
+            file_path: Output file path (will append .u3d if missing)
+
+        Returns:
+            Dict with status and export info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not file_path.lower().endswith(".u3d"):
+                file_path += ".u3d"
+
+            doc.SaveAs(file_path)
+
+            return {
+                "status": "exported",
+                "format": "U3D",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def export_to_plmxml(self, file_path: str) -> dict[str, Any]:
+        """
+        Export the active document to PLMXML format.
+
+        PLMXML is Siemens' open XML-based format for exchanging product lifecycle
+        data including geometry, structure, and metadata between PLM systems.
+
+        Args:
+            file_path: Output file path (will append .plmxml if missing)
+
+        Returns:
+            Dict with status and export info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not file_path.lower().endswith(".plmxml"):
+                file_path += ".plmxml"
+
+            doc.SaveAs(file_path)
+
+            return {
+                "status": "exported",
+                "format": "PLMXML",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def export_to_emf(self, file_path: str) -> dict[str, Any]:
+        """
+        Export the active draft sheet to EMF (Enhanced Metafile) vector format.
+
+        EMF is a Windows vector graphics format. Requires the active document
+        to be a Draft document. Calls Sheet.SaveAsEnhancedMetafile(filename).
+
+        Args:
+            file_path: Output file path (will append .emf if missing)
+
+        Returns:
+            Dict with status and export info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            if not hasattr(doc, "ActiveSheet"):
+                return {
+                    "error": "Active document is not a draft document. "
+                    "EMF export requires a draft."
+                }
+
+            if not file_path.lower().endswith(".emf"):
+                file_path += ".emf"
+
+            sheet = doc.ActiveSheet
+            sheet.SaveAsEnhancedMetafile(file_path)
+
+            return {
+                "status": "exported",
+                "format": "EMF",
+                "path": file_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def save_copy_as(self, file_path: str) -> dict[str, Any]:
+        """
+        Save a copy of the active document without changing its current path.
+
+        Unlike SaveAs, SaveCopyAs preserves the original document's file association.
+        The copy is written to the specified path, but the active document continues
+        to reference its original file.
+
+        Args:
+            file_path: Path for the copy
+
+        Returns:
+            Dict with status and path info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            doc.SaveCopyAs(file_path)
+
+            original_path = ""
+            with contextlib.suppress(Exception):
+                original_path = doc.FullName
+
+            return {
+                "status": "saved_copy",
+                "copy_path": file_path,
+                "original_path": original_path,
+                "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def save_body_as(
+        self, body_index: int, file_path: str, body_format: str = "part"
+    ) -> dict[str, Any]:
+        """
+        Save an individual body as a separate file.
+
+        Extracts a body from the active part document and saves it as a standalone
+        file. Supports saving as Part, Sheet Metal, or Parasolid formats.
+
+        Uses SaveBodyConstants:
+          - 'part' (0): Save as Part document (.par)
+          - 'sheetmetal' (1): Save as Sheet Metal document (.psm)
+          - 'parasolid_text' (2): Save as Parasolid text (.x_t)
+          - 'parasolid_binary' (3): Save as Parasolid binary (.x_b)
+
+        Args:
+            body_index: 0-based index of the body in the Models collection
+            file_path: Output file path
+            body_format: Format string - 'part', 'sheetmetal', 'parasolid_text', 'parasolid_binary'
+
+        Returns:
+            Dict with status and save info
+        """
+        from .constants import SaveBodyConstants
+
+        format_map = {
+            "part": SaveBodyConstants.seSaveBodyAsPartDocument,
+            "sheetmetal": SaveBodyConstants.seSaveBodyAsSheetMetalDocument,
+            "parasolid_text": SaveBodyConstants.seSaveBodyAsParasolidText,
+            "parasolid_binary": SaveBodyConstants.seSaveBodyAsParasolidBinary,
+        }
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            format_val = format_map.get(body_format.lower())
+            if format_val is None:
+                return {
+                    "error": f"Unknown body_format '{body_format}'. "
+                    f"Valid options: {', '.join(format_map.keys())}"
+                }
+
+            models = doc.Models
+            if body_index < 0 or body_index >= models.Count:
+                return {
+                    "error": f"body_index {body_index} out of range. "
+                    f"Document has {models.Count} model(s) (0-{models.Count - 1})."
+                }
+
+            model = models.Item(body_index + 1)  # COM is 1-indexed
+            body = model.Body
+
+            body.SaveBody(file_path, format_val)
+
+            body_name = ""
+            with contextlib.suppress(Exception):
+                body_name = model.Name
+
+            return {
+                "status": "saved_body",
+                "body_index": body_index,
+                "body_name": body_name,
+                "format": body_format,
                 "path": file_path,
                 "size_bytes": os.path.getsize(file_path) if os.path.exists(file_path) else 0,
             }
@@ -893,10 +1192,12 @@ class ExportManager:
         if not hasattr(doc, "Sheets"):
             raise Exception("Active document is not a draft document")
         sheet = doc.ActiveSheet
+        import win32com.client.dynamic
+
         dvs = sheet.DrawingViews
         # Force late binding to avoid Part type library mismatch
         with contextlib.suppress(Exception):
-            dvs = dyn.Dispatch(dvs._oleobj_)
+            dvs = win32com.client.dynamic.Dispatch(dvs._oleobj_)
         return dvs
 
     def get_drawing_view_count(self) -> dict[str, Any]:
@@ -1958,6 +2259,30 @@ class ExportManager:
         """Alias for export_to_jt"""
         return self.export_to_jt(file_path)
 
+    def export_dwg(self, file_path: str) -> dict[str, Any]:
+        """Alias for export_to_dwg"""
+        return self.export_to_dwg(file_path)
+
+    def export_sat(self, file_path: str) -> dict[str, Any]:
+        """Alias for export_to_sat"""
+        return self.export_to_sat(file_path)
+
+    def export_vrml(self, file_path: str) -> dict[str, Any]:
+        """Alias for export_to_vrml"""
+        return self.export_to_vrml(file_path)
+
+    def export_u3d(self, file_path: str) -> dict[str, Any]:
+        """Alias for export_to_u3d"""
+        return self.export_to_u3d(file_path)
+
+    def export_plmxml(self, file_path: str) -> dict[str, Any]:
+        """Alias for export_to_plmxml"""
+        return self.export_to_plmxml(file_path)
+
+    def export_emf(self, file_path: str) -> dict[str, Any]:
+        """Alias for export_to_emf"""
+        return self.export_to_emf(file_path)
+
     # =================================================================
     # DRAFT SHEET COLLECTIONS (Batch 10)
     # =================================================================
@@ -2334,6 +2659,8 @@ class ExportManager:
             Dict with status and view info
         """
         try:
+            import win32com.client.dynamic as dyn
+
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Sheets"):
@@ -2346,9 +2673,20 @@ class ExportManager:
 
             model_link = doc.ModelLinks.Item(1)
 
-            orient = VIEW_ORIENT_MAP.get(orientation)
+            view_orient_map = {
+                "Front": 5,
+                "Back": 8,
+                "Top": 6,
+                "Bottom": 9,
+                "Right": 7,
+                "Left": 10,
+                "Isometric": 12,
+                "Iso": 12,
+            }
+
+            orient = view_orient_map.get(orientation)
             if orient is None:
-                valid = ", ".join(VIEW_ORIENT_MAP.keys())
+                valid = ", ".join(view_orient_map.keys())
                 return {"error": f"Invalid orientation: {orientation}. Valid: {valid}"}
 
             sheet = doc.ActiveSheet
@@ -2418,6 +2756,8 @@ class ExportManager:
             Dict with status and view info
         """
         try:
+            import win32com.client.dynamic as dyn
+
             doc = self.doc_manager.get_active_document()
 
             if not hasattr(doc, "Sheets"):
@@ -2430,9 +2770,20 @@ class ExportManager:
 
             model_link = doc.ModelLinks.Item(1)
 
-            orient = VIEW_ORIENT_MAP.get(orientation)
+            view_orient_map = {
+                "Front": 5,
+                "Back": 8,
+                "Top": 6,
+                "Bottom": 9,
+                "Right": 7,
+                "Left": 10,
+                "Isometric": 12,
+                "Iso": 12,
+            }
+
+            orient = view_orient_map.get(orientation)
             if orient is None:
-                valid = ", ".join(VIEW_ORIENT_MAP.keys())
+                valid = ", ".join(view_orient_map.keys())
                 return {"error": f"Invalid orientation: {orientation}. Valid: {valid}"}
 
             sheet = doc.ActiveSheet

@@ -719,6 +719,26 @@ def assembly_list_features() -> dict:
     return assembly_manager.list_assembly_features()
 
 
+# ============================================================================
+# ASSEMBLY GROUPS
+# ============================================================================
+
+
+def assembly_list_groups() -> dict:
+    """List all component groups in the active assembly."""
+    return assembly_manager.list_assembly_groups()
+
+
+def assembly_get_group_info(group_index: int) -> dict:
+    """Get details of an assembly group by 0-based index (name, members)."""
+    return assembly_manager.get_assembly_group_info(group_index)
+
+
+def assembly_create_group(name: str, component_indices: list[int]) -> dict:
+    """Create a named group of assembly components by 0-based occurrence indices."""
+    return assembly_manager.create_assembly_group(name, component_indices)
+
+
 def register(mcp):
     """Register assembly tools with the MCP server."""
     mcp.tool()(assembly_add_component)
@@ -804,9 +824,12 @@ def register(mcp):
     mcp.tool()(assembly_create_hole)
     mcp.tool()(assembly_create_revolved_cutout)
     mcp.tool()(assembly_create_revolved_protrusion)
-    # NOT SUPPORTED via COM automation (E_ACCESSDENIED); kept as functions for future use
-    # mcp.tool()(assembly_create_mirror)
-    # mcp.tool()(assembly_create_pattern_rectangular)
-    # mcp.tool()(assembly_create_pattern_circular)
+    mcp.tool()(assembly_create_mirror)
+    mcp.tool()(assembly_create_pattern_rectangular)
+    mcp.tool()(assembly_create_pattern_circular)
     mcp.tool()(assembly_create_hole_pattern)
     mcp.tool()(assembly_list_features)
+    # Assembly Groups (3)
+    mcp.tool()(assembly_list_groups)
+    mcp.tool()(assembly_get_group_info)
+    mcp.tool()(assembly_create_group)

@@ -5,7 +5,6 @@ Handles creating 3D features like extrusions, revolves, holes, fillets, etc.
 """
 
 import contextlib
-import math
 import traceback
 from typing import Any
 
@@ -13,6 +12,7 @@ import pythoncom
 from win32com.client import VARIANT
 
 from .constants import (
+    BooleanFeatureConstants,
     DirectionConstants,
     DraftSideConstants,
     ExtentTypeConstants,
@@ -263,6 +263,7 @@ class FeatureManager:
 
             models = doc.Models
 
+            import math
 
             angle_rad = math.radians(angle)
 
@@ -1296,6 +1297,7 @@ class FeatureManager:
 
             models = doc.Models
 
+            import math
 
             angle_rad = math.radians(angle)
 
@@ -1346,6 +1348,7 @@ class FeatureManager:
 
             models = doc.Models
 
+            import math
 
             angle_rad = math.radians(angle)
 
@@ -2098,6 +2101,7 @@ class FeatureManager:
 
             models = doc.Models
 
+            import math
 
             angle_rad = math.radians(angle)
 
@@ -2136,6 +2140,7 @@ class FeatureManager:
 
             models = doc.Models
 
+            import math
 
             angle_rad = math.radians(angle)
 
@@ -2510,6 +2515,7 @@ class FeatureManager:
 
             model = models.Item(1)
 
+            import math
 
             angle_rad = math.radians(angle)
 
@@ -3590,6 +3596,7 @@ class FeatureManager:
             Dict with status and flange info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4263,6 +4270,7 @@ class FeatureManager:
             Dict with status and chamfer info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4325,6 +4333,7 @@ class FeatureManager:
             Dict with status and face rotate info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4387,6 +4396,7 @@ class FeatureManager:
             Dict with status and face rotate info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4463,6 +4473,7 @@ class FeatureManager:
             Dict with status and draft info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -4909,6 +4920,7 @@ class FeatureManager:
             Dict with status and new plane index
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             ref_planes = doc.RefPlanes
@@ -5272,6 +5284,7 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -5741,6 +5754,7 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -6098,6 +6112,7 @@ class FeatureManager:
             Dict with status and new plane index
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             ref_planes = doc.RefPlanes
@@ -6504,6 +6519,7 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -6774,6 +6790,7 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -7077,6 +7094,7 @@ class FeatureManager:
             Dict with status and revolve info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -7258,6 +7276,7 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -9622,6 +9641,7 @@ class FeatureManager:
             Dict with status and bend info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -10200,6 +10220,7 @@ class FeatureManager:
             Dict with status and pattern info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             models = doc.Models
@@ -11369,6 +11390,7 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11432,6 +11454,7 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11494,6 +11517,7 @@ class FeatureManager:
             Dict with status and cutout info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11559,6 +11583,7 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11628,6 +11653,7 @@ class FeatureManager:
             Dict with status and surface info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -11994,6 +12020,7 @@ class FeatureManager:
             Dict with status and bend info
         """
         try:
+            import math
 
             doc = self.doc_manager.get_active_document()
             profile = self.sketch_manager.get_active_sketch()
@@ -12740,3 +12767,151 @@ class FeatureManager:
             return {"error": f"Configuration '{name}' not found"}
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # BOOLEAN OPERATIONS (Unite, Subtract, Intersect)
+    # =================================================================
+
+    def _boolean_op(
+        self, op_type: int, op_name: str, target_body_index: int, tool_body_index: int
+    ) -> dict[str, Any]:
+        """
+        Internal helper for boolean operations.
+
+        Accesses model.BooleanFeatures.Add(type, targetBody, toolBody).
+        Bodies are obtained from the Models collection (1-based COM indexing);
+        target_body_index and tool_body_index are 0-based for Python consistency.
+
+        Args:
+            op_type: BooleanFeatureConstants value (1=Intersect, 2=Subtract, 3=Unite)
+            op_name: Human-readable name for status messages
+            target_body_index: 0-based index of the target body (kept)
+            tool_body_index: 0-based index of the tool body (consumed)
+
+        Returns:
+            Dict with status or error
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+            if models.Count < 2:
+                return {
+                    "error": (
+                        "Boolean operations require at least 2 bodies. "
+                        f"Found {models.Count} model(s). "
+                        "Use add_body + extrude to create a second body first."
+                    )
+                }
+
+            # Convert 0-based to 1-based COM indices
+            target_idx = target_body_index + 1
+            tool_idx = tool_body_index + 1
+
+            if target_idx < 1 or target_idx > models.Count:
+                return {
+                    "error": (
+                        f"target_body_index={target_body_index} is out of range. "
+                        f"Valid range: 0..{models.Count - 1}"
+                    )
+                }
+            if tool_idx < 1 or tool_idx > models.Count:
+                return {
+                    "error": (
+                        f"tool_body_index={tool_body_index} is out of range. "
+                        f"Valid range: 0..{models.Count - 1}"
+                    )
+                }
+            if target_body_index == tool_body_index:
+                return {"error": "target_body_index and tool_body_index must be different."}
+
+            target_model = models.Item(target_idx)
+            tool_model = models.Item(tool_idx)
+
+            target_body = target_model.Body
+            tool_body = tool_model.Body
+
+            boolean_features = target_model.BooleanFeatures
+            result, err = self._perform_feature_call(
+                lambda: boolean_features.Add(op_type, target_body, tool_body),
+                consumes_profiles=False,
+            )
+            if err:
+                return err
+
+            return {
+                "status": "created",
+                "type": f"boolean_{op_name}",
+                "target_body_index": target_body_index,
+                "tool_body_index": tool_body_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def boolean_unite(
+        self, target_body_index: int = 0, tool_body_index: int = 1
+    ) -> dict[str, Any]:
+        """
+        Unite (combine) two bodies into one.
+
+        Merges the tool body into the target body. The tool body is consumed.
+        Requires a multi-body part with at least 2 bodies.
+
+        Args:
+            target_body_index: 0-based index of the target body (kept)
+            tool_body_index: 0-based index of the tool body (consumed)
+
+        Returns:
+            Dict with status and boolean feature info
+        """
+        return self._boolean_op(
+            BooleanFeatureConstants.seBooleanUnite,
+            "unite",
+            target_body_index,
+            tool_body_index,
+        )
+
+    def boolean_subtract(
+        self, target_body_index: int = 0, tool_body_index: int = 1
+    ) -> dict[str, Any]:
+        """
+        Subtract tool body from target body.
+
+        Removes the volume of the tool body from the target body.
+        The tool body is consumed. Requires a multi-body part with at least 2 bodies.
+
+        Args:
+            target_body_index: 0-based index of the target body (kept)
+            tool_body_index: 0-based index of the tool body (subtracted)
+
+        Returns:
+            Dict with status and boolean feature info
+        """
+        return self._boolean_op(
+            BooleanFeatureConstants.seBooleanSubtract,
+            "subtract",
+            target_body_index,
+            tool_body_index,
+        )
+
+    def boolean_intersect(
+        self, target_body_index: int = 0, tool_body_index: int = 1
+    ) -> dict[str, Any]:
+        """
+        Intersect two bodies (keep common volume).
+
+        Keeps only the volume where both bodies overlap.
+        The tool body is consumed. Requires a multi-body part with at least 2 bodies.
+
+        Args:
+            target_body_index: 0-based index of the target body
+            tool_body_index: 0-based index of the tool body
+
+        Returns:
+            Dict with status and boolean feature info
+        """
+        return self._boolean_op(
+            BooleanFeatureConstants.seBooleanIntersect,
+            "intersect",
+            target_body_index,
+            tool_body_index,
+        )

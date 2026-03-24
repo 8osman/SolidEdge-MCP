@@ -45,6 +45,82 @@ def export_flat_dxf(file_path: str) -> dict:
     return export_manager.export_flat_dxf(file_path)
 
 
+def export_dwg(file_path: str) -> dict:
+    """Export the active document to AutoCAD DWG format.
+
+    DWG is the native binary format for AutoCAD. Useful for interoperability
+    with AutoCAD-based workflows and downstream 2D drafting.
+    """
+    return export_manager.export_dwg(file_path)
+
+
+def export_sat(file_path: str) -> dict:
+    """Export the active document to ACIS SAT format.
+
+    SAT is a neutral 3D solid modeling format used by many CAD systems.
+    Useful for exchanging solid geometry with ACIS-kernel based applications.
+    """
+    return export_manager.export_sat(file_path)
+
+
+def export_vrml(file_path: str) -> dict:
+    """Export the active document to VRML format (.wrl).
+
+    VRML (Virtual Reality Modeling Language) is used for 3D web content
+    and visualization. Produces a triangulated mesh representation.
+    """
+    return export_manager.export_vrml(file_path)
+
+
+def export_u3d(file_path: str) -> dict:
+    """Export the active document to Universal 3D (U3D) format.
+
+    U3D files can be embedded in 3D PDFs for interactive viewing.
+    Useful for creating rich PDF documentation with rotatable 3D content.
+    """
+    return export_manager.export_u3d(file_path)
+
+
+def export_plmxml(file_path: str) -> dict:
+    """Export the active document to PLMXML format.
+
+    PLMXML is Siemens' open XML-based format for exchanging product lifecycle
+    data including geometry, structure, and metadata between PLM systems.
+    """
+    return export_manager.export_plmxml(file_path)
+
+
+def export_emf(file_path: str) -> dict:
+    """Export the active draft sheet to EMF (Enhanced Metafile) vector format.
+
+    Requires the active document to be a Draft document.
+    Calls Sheet.SaveAsEnhancedMetafile to produce a Windows vector graphics file.
+    """
+    return export_manager.export_emf(file_path)
+
+
+def save_copy_as(file_path: str) -> dict:
+    """Save a copy of the active document without changing its current file path.
+
+    Unlike SaveAs, the active document continues to reference its original file
+    after the copy is written. Useful for creating backups or alternate versions.
+    """
+    return export_manager.save_copy_as(file_path)
+
+
+def save_body_as(body_index: int, file_path: str, body_format: str = "part") -> dict:
+    """Save an individual body from the active part as a separate file.
+
+    Extracts a body from the Models collection and saves it standalone.
+
+    Args:
+        body_index: 0-based index of the body in the Models collection.
+        file_path: Output file path.
+        body_format: One of 'part', 'sheetmetal', 'parasolid_text', 'parasolid_binary'.
+    """
+    return export_manager.save_body_as(body_index, file_path, body_format)
+
+
 # === Drawing / Draft ===
 
 
@@ -519,7 +595,7 @@ def add_assembly_drawing_view_ex(
     y: float = 0.15,
     orientation: str = "Isometric",
     scale: float = 1.0,
-    config: str | None = None,
+    config: str = None,
 ) -> dict:
     """Add an extended assembly drawing view with optional configuration."""
     return export_manager.add_assembly_drawing_view_ex(x, y, orientation, scale, config)
@@ -685,6 +761,14 @@ def register(mcp):
     mcp.tool()(export_parasolid)
     mcp.tool()(export_jt)
     mcp.tool()(export_flat_dxf)
+    mcp.tool()(export_dwg)
+    mcp.tool()(export_sat)
+    mcp.tool()(export_vrml)
+    mcp.tool()(export_u3d)
+    mcp.tool()(export_plmxml)
+    mcp.tool()(export_emf)
+    mcp.tool()(save_copy_as)
+    mcp.tool()(save_body_as)
     # Drawing / Draft
     mcp.tool()(create_drawing)
     mcp.tool()(add_draft_sheet)

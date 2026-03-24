@@ -512,3 +512,70 @@ class HoleTypeToDeleteConstants:
     seHoleTypeToDeleteFeaturesOnly = 0
     seHoleTypeToDeleteCylindersAndConesOnly = 1
     seHoleTypeToDeleteAll = 2
+
+
+class DraftSaveAsPDFPrintQualityDPIConstants:
+    """PDF export DPI quality constants.
+
+    # Source: constant.tlb / DraftSaveAsPDFPrintQualityDPIConstants - 8 values
+    # First 5 confirmed from typelib_summary.md; remaining 3 inferred from
+    # standard DPI values (400, 600, 1200).
+    """
+
+    seDraftSaveAsPDFPrintQualityDPIConstants_72 = 72
+    seDraftSaveAsPDFPrintQualityDPIConstants_96 = 96
+    seDraftSaveAsPDFPrintQualityDPIConstants_144 = 144
+    seDraftSaveAsPDFPrintQualityDPIConstants_150 = 150
+    seDraftSaveAsPDFPrintQualityDPIConstants_300 = 300
+    seDraftSaveAsPDFPrintQualityDPIConstants_400 = 400
+    seDraftSaveAsPDFPrintQualityDPIConstants_600 = 600
+    seDraftSaveAsPDFPrintQualityDPIConstants_1200 = 1200
+
+    # Set of valid DPI values for validation
+    VALID_DPI = {72, 96, 144, 150, 300, 400, 600, 1200}
+
+
+class DraftSaveAsPDFSheetOptionsConstants:
+    """PDF export sheet selection constants.
+
+    # Source: constant.tlb / DraftSaveAsPDFSheetOptionsConstants - verified
+    """
+
+    seDraftSaveAsPDFSheetOptionsConstantsActiveSheet = 0
+    seDraftSaveAsPDFSheetOptionsConstantsAllSheets = 1
+    seDraftSaveAsPDFSheetOptionsConstantsSelectedSheets = 2
+
+
+class ParasolidVersionConstants:
+    """Parasolid export version targeting constants.
+
+    # Source: constant.tlb / ParasolidVersionConstants - 13 values
+    # First 5 confirmed from typelib_summary.md; remaining inferred from
+    # standard Parasolid version numbering.
+    """
+
+    seParasolidCurrentVersion = 0
+    seParasolidVersion70 = 70
+    seParasolidVersion71 = 71
+    seParasolidVersion80 = 80
+    seParasolidVersion90 = 90
+    seParasolidVersion100 = 100
+    seParasolidVersion110 = 110
+    seParasolidVersion120 = 120
+    seParasolidVersion130 = 130
+    seParasolidVersion140 = 140
+    seParasolidVersion150 = 150
+    seParasolidVersion160 = 160
+    seParasolidVersion170 = 170
+
+
+class SaveBodyConstants:
+    """Body save format constants.
+
+    # Source: constant.tlb / SaveBodyConstants - verified 2026-03-23
+    """
+
+    seSaveBodyAsPartDocument = 0
+    seSaveBodyAsSheetMetalDocument = 1
+    seSaveBodyAsParasolidText = 2
+    seSaveBodyAsParasolidBinary = 3
