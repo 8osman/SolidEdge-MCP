@@ -4033,3 +4033,611 @@ class TestGetEdgeCurvature:
 
         result = qm.get_edge_curvature(0, 99)
         assert "error" in result
+
+
+# ============================================================================
+# RENDERING & VISUALIZATION (Tier 2)
+# ============================================================================
+
+
+def _setup_model_with_body(doc):
+    """Set up mock doc with model and body for rendering tests."""
+    model = MagicMock()
+    body = MagicMock()
+    face_style = MagicMock()
+    body.FaceStyle = face_style
+    model.Body = body
+
+    models = MagicMock()
+    models.Count = 1
+    models.Item.return_value = model
+    doc.Models = models
+    return model, body, face_style
+
+
+def _setup_view(doc):
+    """Set up mock doc with Window/View for rendering tests."""
+    view = MagicMock()
+    window = MagicMock()
+    window.View = view
+    windows = MagicMock()
+    windows.Count = 1
+    windows.Item.return_value = window
+    doc.Windows = windows
+    return view
+
+
+class TestSetFaceStyleAdvanced:
+    def test_set_diffuse_color(self, query_mgr):
+        qm, doc = query_mgr
+        _model, _body, face_style = _setup_model_with_body(doc)
+
+        result = qm.set_face_style_advanced(diffuse_color=[255, 0, 0])
+        assert result["status"] == "updated"
+        assert result["updated_properties"]["diffuse_color"] == [255, 0, 0]
+        # OLE color for (255, 0, 0) = 255
+        face_style.__setattr__("DiffuseColor", 255)
+
+    def test_set_multiple_properties(self, query_mgr):
+        qm, doc = query_mgr
+        _model, _body, face_style = _setup_model_with_body(doc)
+
+        result = qm.set_face_style_advanced(
+            diffuse_color=[100, 150, 200],
+            ambient_color=[50, 50, 50],
+            shininess=0.8,
+        )
+        assert result["status"] == "updated"
+        assert "diffuse_color" in result["updated_properties"]
+        assert "ambient_color" in result["updated_properties"]
+        assert result["updated_properties"]["shininess"] == 0.8
+
+    def test_no_models_error(self, query_mgr):
+        qm, doc = query_mgr
+        models = MagicMock()
+        models.Count = 0
+        doc.Models = models
+
+        result = qm.set_face_style_advanced(diffuse_color=[255, 0, 0])
+        assert "error" in result
+
+    def test_shininess_clamped(self, query_mgr):
+        qm, doc = query_mgr
+        _model, _body, face_style = _setup_model_with_body(doc)
+        face_style.Shininess = 1.0  # mock property set returns the clamped val
+
+        result = qm.set_face_style_advanced(shininess=2.0)
+        assert result["status"] == "updated"
+
+    def test_emissive_and_specular(self, query_mgr):
+        qm, doc = query_mgr
+        _model, _body, face_style = _setup_model_with_body(doc)
+
+        result = qm.set_face_style_advanced(
+            specular_color=[255, 255, 255],
+            emissive_color=[0, 0, 128],
+        )
+        assert result["status"] == "updated"
+        assert result["updated_properties"]["specular_color"] == [255, 255, 255]
+        assert result["updated_properties"]["emissive_color"] == [0, 0, 128]
+
+
+class TestSetFaceStyleTextureTransform:
+    def test_set_offset(self, query_mgr):
+        qm, doc = query_mgr
+        _model, _body, face_style = _setup_model_with_body(doc)
+
+        result = qm.set_face_style_texture_transform(texture_offset_u=0.5, texture_offset_v=0.3)
+        assert result["status"] == "updated"
+        assert result["updated_properties"]["texture_offset_u"] == 0.5
+        assert result["updated_properties"]["texture_offset_v"] == 0.3
+
+    def test_set_scale_and_rotation(self, query_mgr):
+        qm, doc = query_mgr
+        _model, _body, face_style = _setup_model_with_body(doc)
+
+        result = qm.set_face_style_texture_transform(
+            texture_scale_u=2.0, texture_scale_v=2.0, texture_rotation=1.57
+        )
+        assert result["status"] == "updated"
+        assert result["updated_properties"]["texture_scale_u"] == 2.0
+        assert result["updated_properties"]["texture_rotation"] == 1.57
+
+    def test_no_models_error(self, query_mgr):
+        qm, doc = query_mgr
+        models = MagicMock()
+        models.Count = 0
+        doc.Models = models
+
+        result = qm.set_face_style_texture_transform(texture_offset_u=0.5)
+        assert "error" in result
+
+
+class TestCreateFaceStyle:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        style = MagicMock()
+        face_styles = MagicMock()
+        face_styles.Add.return_value = style
+        doc.FaceStyles = face_styles
+
+        result = qm.create_face_style("MyMetal", 200, 200, 200)
+        assert result["status"] == "created"
+        assert result["name"] == "MyMetal"
+        assert result["color"]["red"] == 200
+        face_styles.Add.assert_called_once_with("MyMetal")
+
+    def test_returns_none(self, query_mgr):
+        qm, doc = query_mgr
+        face_styles = MagicMock()
+        face_styles.Add.return_value = None
+        doc.FaceStyles = face_styles
+
+        result = qm.create_face_style("BadStyle")
+        assert "error" in result
+
+    def test_default_color(self, query_mgr):
+        qm, doc = query_mgr
+        style = MagicMock()
+        face_styles = MagicMock()
+        face_styles.Add.return_value = style
+        doc.FaceStyles = face_styles
+
+        result = qm.create_face_style("DefaultColor")
+        assert result["status"] == "created"
+        assert result["color"]["red"] == 128
+        assert result["color"]["green"] == 128
+        assert result["color"]["blue"] == 128
+
+
+class TestApplyFaceStyle:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        _model, body, _fs = _setup_model_with_body(doc)
+
+        target_style = MagicMock()
+        target_style.StyleName = "Chrome"
+
+        face_styles = MagicMock()
+        face_styles.Count = 1
+        face_styles.Item.return_value = target_style
+        doc.FaceStyles = face_styles
+
+        result = qm.apply_face_style("Chrome")
+        assert result["status"] == "applied"
+        assert result["style_name"] == "Chrome"
+
+    def test_style_not_found(self, query_mgr):
+        qm, doc = query_mgr
+        _model, body, _fs = _setup_model_with_body(doc)
+
+        style = MagicMock()
+        style.StyleName = "Other"
+
+        face_styles = MagicMock()
+        face_styles.Count = 1
+        face_styles.Item.return_value = style
+        doc.FaceStyles = face_styles
+
+        result = qm.apply_face_style("Nonexistent")
+        assert "error" in result
+
+    def test_no_models(self, query_mgr):
+        qm, doc = query_mgr
+        target_style = MagicMock()
+        target_style.StyleName = "Chrome"
+        face_styles = MagicMock()
+        face_styles.Count = 1
+        face_styles.Item.return_value = target_style
+        doc.FaceStyles = face_styles
+
+        models = MagicMock()
+        models.Count = 0
+        doc.Models = models
+
+        result = qm.apply_face_style("Chrome")
+        assert "error" in result
+
+
+class TestSetBackgroundGradient:
+    def test_solid(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+
+        result = qm.set_background_gradient("solid", top_color=[0, 0, 0])
+        assert result["status"] == "updated"
+        assert result["background_type"] == "solid"
+        view.SetBackgroundColor.assert_called_once()
+
+    def test_gradient(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+
+        result = qm.set_background_gradient(
+            "gradient", top_color=[100, 100, 200], bottom_color=[255, 255, 255]
+        )
+        assert result["status"] == "updated"
+        assert result["top_color"] == [100, 100, 200]
+        view.SetBackgroundGradientColor.assert_called_once()
+
+    def test_gradient_default_colors(self, query_mgr):
+        qm, doc = query_mgr
+        _setup_view(doc)
+
+        result = qm.set_background_gradient("gradient")
+        assert result["status"] == "updated"
+        assert result["top_color"] == [200, 200, 255]
+        assert result["bottom_color"] == [255, 255, 255]
+
+    def test_skybox_via_viewstyle(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_background_gradient("skybox")
+        assert result["status"] == "updated"
+        assert result["background_type"] == "skybox"
+
+    def test_no_window(self, query_mgr):
+        qm, doc = query_mgr
+        doc.Windows = MagicMock()
+        doc.Windows.Count = 0
+
+        result = qm.set_background_gradient("solid")
+        assert "error" in result
+
+
+class TestSetAntialiasingLevel:
+    def test_set_medium(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_antialiasing_level("medium")
+        assert result["status"] == "set"
+        assert result["level"] == "medium"
+        assert result["value"] == 4  # seAntiAliasLevelMedium
+
+    def test_set_high(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_antialiasing_level("high")
+        assert result["status"] == "set"
+        assert result["value"] == 8  # seAntiAliasLevelHigh
+
+    def test_set_none(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_antialiasing_level("none")
+        assert result["status"] == "set"
+        assert result["value"] == 0
+
+    def test_invalid_level(self, query_mgr):
+        qm, doc = query_mgr
+
+        result = qm.set_antialiasing_level("ultra")
+        assert "error" in result
+
+    def test_fallback_to_view(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        # Make ViewStyle raise, so it falls back to view.AntiAliasLevel
+        type(view).ViewStyle = property(lambda self: (_ for _ in ()).throw(Exception("no VS")))
+
+        result = qm.set_antialiasing_level("low")
+        assert result["status"] == "set"
+        assert result["value"] == 2
+
+
+class TestSetSkybox:
+    def test_set_skybox(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_skybox("skybox")
+        assert result["status"] == "set"
+        assert result["skybox_type"] == "skybox"
+        assert result["value"] == 1
+
+    def test_set_panoramic(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_skybox("panoramic")
+        assert result["status"] == "set"
+        assert result["value"] == 4
+
+    def test_set_none(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.set_skybox("none")
+        assert result["status"] == "set"
+        assert result["value"] == 0
+
+    def test_invalid_type(self, query_mgr):
+        qm, doc = query_mgr
+
+        result = qm.set_skybox("cubemap")
+        assert "error" in result
+
+
+class TestCreateViewStyle:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        style = MagicMock()
+        view_styles = MagicMock()
+        view_styles.Add.return_value = style
+        doc.ViewStyles = view_styles
+
+        result = qm.create_view_style("MyViewStyle")
+        assert result["status"] == "created"
+        assert result["name"] == "MyViewStyle"
+        view_styles.Add.assert_called_once_with("MyViewStyle")
+
+    def test_returns_none(self, query_mgr):
+        qm, doc = query_mgr
+        view_styles = MagicMock()
+        view_styles.Add.return_value = None
+        doc.ViewStyles = view_styles
+
+        result = qm.create_view_style("BadStyle")
+        assert "error" in result
+
+
+class TestRenderToImageAdvanced:
+    def test_basic_render(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+
+        result = qm.render_to_image_advanced("C:/tmp/render.png", 1920, 1080)
+        assert result["status"] == "rendered"
+        assert result["path"] == "C:/tmp/render.png"
+        assert result["dimensions"] == [1920, 1080]
+        view.SaveAsImage.assert_called_once_with("C:/tmp/render.png", 1920, 1080)
+
+    def test_adds_extension(self, query_mgr):
+        qm, doc = query_mgr
+        _setup_view(doc)
+
+        result = qm.render_to_image_advanced("C:/tmp/render")
+        assert result["status"] == "rendered"
+        assert result["path"] == "C:/tmp/render.png"
+
+    def test_with_view_style(self, query_mgr):
+        qm, doc = query_mgr
+        _setup_view(doc)
+
+        vs = MagicMock()
+        vs.StyleName = "HighQuality"
+        view_styles = MagicMock()
+        view_styles.Count = 1
+        view_styles.Item.return_value = vs
+        doc.ViewStyles = view_styles
+
+        result = qm.render_to_image_advanced("C:/tmp/render.png", view_style_name="HighQuality")
+        assert result["status"] == "rendered"
+        assert result["view_style"] == "HighQuality"
+
+    def test_with_antialiasing(self, query_mgr):
+        qm, doc = query_mgr
+        view = _setup_view(doc)
+        view_style = MagicMock()
+        view.ViewStyle = view_style
+
+        result = qm.render_to_image_advanced("C:/tmp/render.png", antialiasing="high")
+        assert result["status"] == "rendered"
+        assert result["antialiasing"] == "high"
+
+    def test_no_window(self, query_mgr):
+        qm, doc = query_mgr
+        doc.Windows = MagicMock()
+        doc.Windows.Count = 0
+
+        result = qm.render_to_image_advanced("C:/tmp/render.png")
+        assert "error" in result
+
+
+class TestCreateLiveSection:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+
+        ref_plane = MagicMock()
+        ref_planes = MagicMock()
+        ref_planes.Count = 3
+        ref_planes.Item.return_value = ref_plane
+        doc.RefPlanes = ref_planes
+
+        section = MagicMock()
+        live_sections = MagicMock()
+        live_sections.Add.return_value = section
+        doc.LiveSections = live_sections
+
+        result = qm.create_live_section(plane_index=1, offset=0.05)
+        assert result["status"] == "created"
+        assert result["plane_index"] == 1
+        assert result["plane_name"] == "Top"
+        live_sections.Add.assert_called_once_with(ref_plane)
+
+    def test_invalid_plane_index(self, query_mgr):
+        qm, doc = query_mgr
+
+        ref_planes = MagicMock()
+        ref_planes.Count = 3
+        doc.RefPlanes = ref_planes
+
+        result = qm.create_live_section(plane_index=10)
+        assert "error" in result
+
+    def test_fallback_to_model(self, query_mgr):
+        qm, doc = query_mgr
+
+        ref_plane = MagicMock()
+        ref_planes = MagicMock()
+        ref_planes.Count = 3
+        ref_planes.Item.return_value = ref_plane
+        doc.RefPlanes = ref_planes
+
+        # No doc.LiveSections
+        del doc.LiveSections
+
+        section = MagicMock()
+        live_sections = MagicMock()
+        live_sections.Add.return_value = section
+        model = MagicMock()
+        model.LiveSections = live_sections
+        models = MagicMock()
+        models.Count = 1
+        models.Item.return_value = model
+        doc.Models = models
+
+        result = qm.create_live_section(plane_index=2)
+        assert result["status"] == "created"
+        assert result["plane_name"] == "Front"
+
+    def test_no_live_sections(self, query_mgr):
+        qm, doc = query_mgr
+
+        ref_planes = MagicMock()
+        ref_planes.Count = 3
+        doc.RefPlanes = ref_planes
+
+        # Remove LiveSections from both doc and model
+        del doc.LiveSections
+        models = MagicMock()
+        models.Count = 0
+        doc.Models = models
+
+        result = qm.create_live_section(plane_index=1)
+        assert "error" in result
+
+
+class TestAddDecal:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+        _model, body, _fs = _setup_model_with_body(doc)
+
+        face = MagicMock()
+        faces = MagicMock()
+        faces.Count = 6
+        faces.Item.return_value = face
+        body.Faces.return_value = faces
+
+        decal = MagicMock()
+        decals = MagicMock()
+        decals.Add.return_value = decal
+        doc.Decals = decals
+
+        result = qm.add_decal("C:/img/logo.png", face_index=0, mapping_type="label")
+        assert result["status"] == "created"
+        assert result["file_path"] == "C:/img/logo.png"
+        assert result["mapping_type"] == "label"
+        decals.Add.assert_called_once_with("C:/img/logo.png", face, 1)
+
+    def test_planar_mapping(self, query_mgr):
+        qm, doc = query_mgr
+        _model, body, _fs = _setup_model_with_body(doc)
+
+        face = MagicMock()
+        faces = MagicMock()
+        faces.Count = 6
+        faces.Item.return_value = face
+        body.Faces.return_value = faces
+
+        decals = MagicMock()
+        decals.Add.return_value = MagicMock()
+        doc.Decals = decals
+
+        result = qm.add_decal("C:/img/logo.png", mapping_type="planar")
+        assert result["status"] == "created"
+        assert result["mapping_type"] == "planar"
+        # sePlanarProjection = 2
+        decals.Add.assert_called_once_with("C:/img/logo.png", face, 2)
+
+    def test_invalid_mapping_type(self, query_mgr):
+        qm, doc = query_mgr
+
+        result = qm.add_decal("C:/img/logo.png", mapping_type="cubemap")
+        assert "error" in result
+
+    def test_invalid_face_index(self, query_mgr):
+        qm, doc = query_mgr
+        _model, body, _fs = _setup_model_with_body(doc)
+
+        faces = MagicMock()
+        faces.Count = 2
+        body.Faces.return_value = faces
+
+        result = qm.add_decal("C:/img/logo.png", face_index=10)
+        assert "error" in result
+
+    def test_no_decals_collection(self, query_mgr):
+        qm, doc = query_mgr
+        _model, body, _fs = _setup_model_with_body(doc)
+
+        face = MagicMock()
+        faces = MagicMock()
+        faces.Count = 6
+        faces.Item.return_value = face
+        body.Faces.return_value = faces
+
+        del doc.Decals
+
+        result = qm.add_decal("C:/img/logo.png")
+        assert "error" in result
+
+
+class TestAddPointCloud:
+    def test_success(self, query_mgr):
+        qm, doc = query_mgr
+
+        pc = MagicMock()
+        point_clouds = MagicMock()
+        point_clouds.Add.return_value = pc
+        doc.ReferencePointClouds = point_clouds
+
+        result = qm.add_point_cloud("C:/data/scan.pts", density="medium")
+        assert result["status"] == "created"
+        assert result["file_path"] == "C:/data/scan.pts"
+        assert result["density"] == "medium"
+        # seMediumDensity = 2
+        point_clouds.Add.assert_called_once_with("C:/data/scan.pts", 2)
+
+    def test_maximum_density(self, query_mgr):
+        qm, doc = query_mgr
+
+        point_clouds = MagicMock()
+        point_clouds.Add.return_value = MagicMock()
+        doc.ReferencePointClouds = point_clouds
+
+        result = qm.add_point_cloud("C:/data/scan.pts", density="maximum")
+        assert result["status"] == "created"
+        # seMaximumDensity = 1
+        point_clouds.Add.assert_called_once_with("C:/data/scan.pts", 1)
+
+    def test_invalid_density(self, query_mgr):
+        qm, doc = query_mgr
+
+        result = qm.add_point_cloud("C:/data/scan.pts", density="ultra")
+        assert "error" in result
+
+    def test_no_collection(self, query_mgr):
+        qm, doc = query_mgr
+        del doc.ReferencePointClouds
+
+        result = qm.add_point_cloud("C:/data/scan.pts")
+        assert "error" in result

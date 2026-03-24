@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -346,6 +346,48 @@ class FoldTypeConstants:
     igFoldDown = 2
     igFoldRight = 3
     igFoldLeft = 4
+
+
+class SeAntiAliasLevel:
+    """Antialiasing quality levels. Source: constant.tlb > SeAntiAliasLevel enum."""
+
+    seAntiAliasLevelNone = 0
+    seAntiAliasLevelLow = 2
+    seAntiAliasLevelMedium = 4
+    seAntiAliasLevelHigh = 8
+
+
+class AssemblyFaceStyleOverrideConstants:
+    """Face style override options. Source: constant.tlb."""
+
+    UseNoneStyle = 0
+    UsePartStyle = 1
+    UseValidStyle = 2
+
+
+class DecalMappingType:
+    """Decal mapping type constants. Source: constant.tlb > DecalMappingType enum."""
+
+    seLabel = 1
+    sePlanarProjection = 2
+
+
+class ReferencePointCloudDensity:
+    """Point cloud density constants. Source: constant.tlb > ReferencePointCloudDensity enum."""
+
+    seMaximumDensity = 1
+    seMediumDensity = 2
+    seLowDensity = 3
+    seMinimumDensity = 4
+
+
+class ApplicationGlobalAntiAliasLevelConstants:
+    """Global antialiasing level constants. Source: constant.tlb."""
+
+    seGlobalAntiAliasLevelUseViewStyle = 0
+    seGlobalAntiAliasLevelLow = 1
+    seGlobalAntiAliasLevelMedium = 2
+    seGlobalAntiAliasLevelHigh = 3
 
 
 class SaveAsConstants:

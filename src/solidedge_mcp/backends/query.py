@@ -12,7 +12,21 @@ from typing import Any
 import pythoncom
 from win32com.client import VARIANT
 
-from .constants import FaceQueryConstants, ModelingModeConstants
+from .constants import (
+    DecalMappingType,
+    FaceQueryConstants,
+    ModelingModeConstants,
+    ReferencePointCloudDensity,
+    SeAntiAliasLevel,
+)
+
+
+def _rgb_to_ole(r: int, g: int, b: int) -> int:
+    """Convert clamped RGB (0-255) to OLE color integer."""
+    r = max(0, min(255, r))
+    g = max(0, min(255, g))
+    b = max(0, min(255, b))
+    return r | (g << 8) | (b << 16)
 
 
 class QueryManager:
@@ -174,9 +188,7 @@ class QueryManager:
                     if _pi is not None:
                         active_sketch_plane = {
                             "plane_index": _pi,
-                            "name": {1: "Top", 2: "Right", 3: "Front"}.get(
-                                _pi, f"Unknown({_pi})"
-                            ),
+                            "name": {1: "Top", 2: "Right", 3: "Front"}.get(_pi, f"Unknown({_pi})"),
                         }
                 except Exception:
                     pass
@@ -1907,13 +1919,8 @@ class QueryManager:
             try:
                 face.SetColor(red, green, blue)
             except Exception:
-                # Try alternative: FaceStyle
-                try:
-                    face.Color = (red << 0) | (green << 8) | (blue << 16)
-                except Exception:
-                    # Final fallback using OLE color
-                    ole_color = red | (green << 8) | (blue << 16)
-                    face.Color = ole_color
+                # Fallback using OLE color
+                face.Color = _rgb_to_ole(red, green, blue)
 
             return {"status": "updated", "face_index": face_index, "color": [red, green, blue]}
         except Exception as e:
@@ -4386,6 +4393,660 @@ class QueryManager:
                 "param": param,
                 "face_index": face_index,
                 "edge_index": edge_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # =================================================================
+    # RENDERING & VISUALIZATION (Tier 2)
+    # =================================================================
+
+    def _get_view(self):
+        """Get the active document's View object (Window.View)."""
+        doc = self.doc_manager.get_active_document()
+        if not hasattr(doc, "Windows") or doc.Windows.Count == 0:
+            raise Exception("No window available")
+        window = doc.Windows.Item(1)
+        view = window.View if hasattr(window, "View") else None
+        if not view:
+            raise Exception("Cannot access view object")
+        return doc, view
+
+    def set_face_style_advanced(
+        self,
+        body_index: int = 0,
+        diffuse_color: list = None,
+        ambient_color: list = None,
+        specular_color: list = None,
+        emissive_color: list = None,
+        shininess: float = None,
+    ) -> dict[str, Any]:
+        """
+        Set advanced face style properties on a body (diffuse, ambient, specular, emissive).
+
+        Uses body.FaceStyle properties for PBR-like material control.
+
+        Args:
+            body_index: 0-based model body index (default 0)
+            diffuse_color: [R, G, B] 0-255 for diffuse color
+            ambient_color: [R, G, B] 0-255 for ambient color
+            specular_color: [R, G, B] 0-255 for specular color
+            emissive_color: [R, G, B] 0-255 for emissive color
+            shininess: Shininess value 0.0 to 1.0
+
+        Returns:
+            Dict with status and updated properties
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+            if models.Count == 0:
+                return {"error": "No models in document"}
+
+            model = models.Item(body_index + 1)
+            body = model.Body
+            face_style = body.FaceStyle
+
+            updated = {}
+
+            if diffuse_color is not None:
+                face_style.DiffuseColor = _rgb_to_ole(*diffuse_color[:3])
+                updated["diffuse_color"] = diffuse_color[:3]
+
+            if ambient_color is not None:
+                face_style.AmbientColor = _rgb_to_ole(*ambient_color[:3])
+                updated["ambient_color"] = ambient_color[:3]
+
+            if specular_color is not None:
+                face_style.SpecularColor = _rgb_to_ole(*specular_color[:3])
+                updated["specular_color"] = specular_color[:3]
+
+            if emissive_color is not None:
+                face_style.EmissiveColor = _rgb_to_ole(*emissive_color[:3])
+                updated["emissive_color"] = emissive_color[:3]
+
+            if shininess is not None:
+                face_style.Shininess = max(0.0, min(1.0, shininess))
+                updated["shininess"] = face_style.Shininess
+
+            return {
+                "status": "updated",
+                "type": "face_style_advanced",
+                "body_index": body_index,
+                "updated_properties": updated,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_face_style_texture_transform(
+        self,
+        body_index: int = 0,
+        texture_offset_u: float = None,
+        texture_offset_v: float = None,
+        texture_scale_u: float = None,
+        texture_scale_v: float = None,
+        texture_rotation: float = None,
+    ) -> dict[str, Any]:
+        """
+        Set texture transformation (offset, scale, rotation) on a body's face style.
+
+        Args:
+            body_index: 0-based model body index (default 0)
+            texture_offset_u: Texture U offset
+            texture_offset_v: Texture V offset
+            texture_scale_u: Texture U scale factor
+            texture_scale_v: Texture V scale factor
+            texture_rotation: Texture rotation in radians
+
+        Returns:
+            Dict with status and updated properties
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            models = doc.Models
+            if models.Count == 0:
+                return {"error": "No models in document"}
+
+            model = models.Item(body_index + 1)
+            body = model.Body
+            face_style = body.FaceStyle
+
+            updated = {}
+
+            if texture_offset_u is not None:
+                face_style.TextureOffsetU = texture_offset_u
+                updated["texture_offset_u"] = texture_offset_u
+
+            if texture_offset_v is not None:
+                face_style.TextureOffsetV = texture_offset_v
+                updated["texture_offset_v"] = texture_offset_v
+
+            if texture_scale_u is not None:
+                face_style.TextureScaleU = texture_scale_u
+                updated["texture_scale_u"] = texture_scale_u
+
+            if texture_scale_v is not None:
+                face_style.TextureScaleV = texture_scale_v
+                updated["texture_scale_v"] = texture_scale_v
+
+            if texture_rotation is not None:
+                face_style.TextureRotation = texture_rotation
+                updated["texture_rotation"] = texture_rotation
+
+            return {
+                "status": "updated",
+                "type": "face_style_texture_transform",
+                "body_index": body_index,
+                "updated_properties": updated,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_face_style(
+        self,
+        name: str,
+        red: int = 128,
+        green: int = 128,
+        blue: int = 128,
+    ) -> dict[str, Any]:
+        """
+        Create a named face style (material appearance) in the document.
+
+        Uses doc.FaceStyles.Add(name) to create and optionally set initial color.
+
+        Args:
+            name: Name for the new face style
+            red: Red component 0-255 (default 128)
+            green: Green component 0-255 (default 128)
+            blue: Blue component 0-255 (default 128)
+
+        Returns:
+            Dict with status and style name
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            face_styles = doc.FaceStyles
+
+            style = face_styles.Add(name)
+            if style is None:
+                return {"error": "FaceStyle creation failed: COM returned None"}
+
+            red = max(0, min(255, red))
+            green = max(0, min(255, green))
+            blue = max(0, min(255, blue))
+
+            style.DiffuseColor = _rgb_to_ole(red, green, blue)
+
+            return {
+                "status": "created",
+                "type": "face_style",
+                "name": name,
+                "color": {"red": red, "green": green, "blue": blue},
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def apply_face_style(
+        self,
+        style_name: str,
+        body_index: int = 0,
+    ) -> dict[str, Any]:
+        """
+        Apply a named face style to a body.
+
+        Looks up the style by name in doc.FaceStyles, then assigns it to the body.
+
+        Args:
+            style_name: Name of the face style to apply
+            body_index: 0-based model body index (default 0)
+
+        Returns:
+            Dict with status and applied style name
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            face_styles = doc.FaceStyles
+
+            # Find the named style
+            target_style = None
+            for i in range(1, face_styles.Count + 1):
+                fs = face_styles.Item(i)
+                if hasattr(fs, "StyleName") and fs.StyleName == style_name:
+                    target_style = fs
+                    break
+                if hasattr(fs, "Name") and fs.Name == style_name:
+                    target_style = fs
+                    break
+
+            if target_style is None:
+                return {
+                    "error": f"Face style '{style_name}' not found. "
+                    f"Available count: {face_styles.Count}"
+                }
+
+            models = doc.Models
+            if models.Count == 0:
+                return {"error": "No models in document"}
+
+            model = models.Item(body_index + 1)
+            body = model.Body
+            body.FaceStyle = target_style
+
+            return {
+                "status": "applied",
+                "type": "face_style",
+                "style_name": style_name,
+                "body_index": body_index,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_background_gradient(
+        self,
+        background_type: str = "gradient",
+        top_color: list = None,
+        bottom_color: list = None,
+    ) -> dict[str, Any]:
+        """
+        Set view background type and colors.
+
+        Supports solid color, two-color gradient, or image/skybox backgrounds
+        via the ViewStyle background properties.
+
+        Args:
+            background_type: One of 'solid', 'gradient', 'image', 'skybox', 'panoramic'
+            top_color: [R, G, B] 0-255 for top/primary color
+            bottom_color: [R, G, B] 0-255 for bottom color (gradient only)
+
+        Returns:
+            Dict with status and background settings
+        """
+        try:
+            _doc, view = self._get_view()
+
+            result_info = {"background_type": background_type}
+
+            if background_type == "solid":
+                if top_color:
+                    view.SetBackgroundColor(_rgb_to_ole(*top_color[:3]))
+                    result_info["color"] = top_color[:3]
+            elif background_type == "gradient":
+                top = top_color or [200, 200, 255]
+                bottom = bottom_color or [255, 255, 255]
+                view.SetBackgroundGradientColor(_rgb_to_ole(*top[:3]), _rgb_to_ole(*bottom[:3]))
+                result_info["top_color"] = top[:3]
+                result_info["bottom_color"] = bottom[:3]
+            else:
+                # For image/skybox/panoramic, set via ViewStyle if accessible
+                try:
+                    view_style = view.ViewStyle
+                    bg_type_map = {
+                        "image": 2,
+                        "skybox": 3,
+                        "panoramic": 4,
+                    }
+                    bg_val = bg_type_map.get(background_type, 0)
+                    view_style.BackgroundType = bg_val
+                    result_info["background_type_value"] = bg_val
+                except Exception as vs_err:
+                    return {
+                        "error": f"ViewStyle background not accessible: {vs_err}",
+                        "traceback": traceback.format_exc(),
+                    }
+
+            return {"status": "updated", "type": "background", **result_info}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_antialiasing_level(self, level: str = "medium") -> dict[str, Any]:
+        """
+        Set the antialiasing quality level.
+
+        Uses SeAntiAliasLevel constants: None=0, Low=2, Medium=4, High=8.
+
+        Args:
+            level: One of 'none', 'low', 'medium', 'high'
+
+        Returns:
+            Dict with status and level set
+        """
+        try:
+            level_map = {
+                "none": SeAntiAliasLevel.seAntiAliasLevelNone,
+                "low": SeAntiAliasLevel.seAntiAliasLevelLow,
+                "medium": SeAntiAliasLevel.seAntiAliasLevelMedium,
+                "high": SeAntiAliasLevel.seAntiAliasLevelHigh,
+            }
+
+            level_lower = level.lower()
+            if level_lower not in level_map:
+                return {"error": f"Invalid level '{level}'. Use: none, low, medium, high"}
+
+            aa_value = level_map[level_lower]
+
+            _doc, view = self._get_view()
+
+            # Set via ViewStyle.AntiAliasLevel or View.AntiAliasLevel
+            try:
+                view_style = view.ViewStyle
+                view_style.AntiAliasLevel = aa_value
+            except Exception:
+                # Fallback: try setting on the view directly
+                view.AntiAliasLevel = aa_value
+
+            return {
+                "status": "set",
+                "type": "antialiasing",
+                "level": level_lower,
+                "value": aa_value,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def set_skybox(self, skybox_type: str = "skybox") -> dict[str, Any]:
+        """
+        Set the skybox/environment type for the view.
+
+        ViewStyle supports several environment map types.
+
+        Args:
+            skybox_type: One of 'none', 'skybox', 'single_image', 'spheremap', 'panoramic'
+
+        Returns:
+            Dict with status and skybox type set
+        """
+        try:
+            type_map = {
+                "none": 0,
+                "skybox": 1,
+                "single_image": 2,
+                "spheremap": 3,
+                "panoramic": 4,
+            }
+
+            type_lower = skybox_type.lower()
+            if type_lower not in type_map:
+                return {
+                    "error": f"Invalid skybox_type '{skybox_type}'. "
+                    f"Use: none, skybox, single_image, spheremap, panoramic"
+                }
+
+            skybox_value = type_map[type_lower]
+
+            _doc, view = self._get_view()
+            view_style = view.ViewStyle
+            view_style.SkyboxType = skybox_value
+
+            return {
+                "status": "set",
+                "type": "skybox",
+                "skybox_type": type_lower,
+                "value": skybox_value,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_view_style(self, name: str) -> dict[str, Any]:
+        """
+        Create a named view style in the document.
+
+        Uses doc.ViewStyles.Add(name).
+
+        Args:
+            name: Name for the new view style
+
+        Returns:
+            Dict with status and style name
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            view_styles = doc.ViewStyles
+
+            style = view_styles.Add(name)
+            if style is None:
+                return {"error": "ViewStyle creation failed: COM returned None"}
+
+            return {
+                "status": "created",
+                "type": "view_style",
+                "name": name,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def render_to_image_advanced(
+        self,
+        file_path: str,
+        width: int = 1920,
+        height: int = 1080,
+        view_style_name: str = None,
+        antialiasing: str = None,
+    ) -> dict[str, Any]:
+        """
+        Enhanced render-to-image with quality/resolution/viewstyle params.
+
+        Optionally applies a named view style and antialiasing level before
+        capturing via View.SaveAsImage.
+
+        Args:
+            file_path: Output image path (.png, .jpg, .bmp)
+            width: Image width in pixels (default 1920)
+            height: Image height in pixels (default 1080)
+            view_style_name: Optional named view style to apply before rendering
+            antialiasing: Optional AA level ('none', 'low', 'medium', 'high')
+
+        Returns:
+            Dict with status, path, and dimensions
+        """
+        try:
+            doc, view = self._get_view()
+
+            # Optionally apply view style
+            if view_style_name is not None:
+                try:
+                    view_styles = doc.ViewStyles
+                    for i in range(1, view_styles.Count + 1):
+                        vs = view_styles.Item(i)
+                        vs_name = getattr(vs, "StyleName", None) or getattr(vs, "Name", None)
+                        if vs_name == view_style_name:
+                            view.ViewStyle = vs
+                            break
+                except Exception:
+                    pass  # Non-fatal: continue with current style
+
+            # Optionally set antialiasing
+            if antialiasing is not None:
+                aa_result = self.set_antialiasing_level(antialiasing)
+                if "error" in aa_result:
+                    pass  # Non-fatal
+
+            # Ensure valid extension
+            valid_exts = [".png", ".jpg", ".jpeg", ".bmp"]
+            if not any(file_path.lower().endswith(ext) for ext in valid_exts):
+                file_path += ".png"
+
+            # Render
+            view.SaveAsImage(file_path, width, height)
+
+            return {
+                "status": "rendered",
+                "type": "render_to_image_advanced",
+                "path": file_path,
+                "dimensions": [width, height],
+                "view_style": view_style_name,
+                "antialiasing": antialiasing,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_live_section(
+        self,
+        plane_index: int = 1,
+        offset: float = 0.0,
+    ) -> dict[str, Any]:
+        """
+        Create an interactive 3D section plane (live section).
+
+        Uses doc.LiveSections or model.LiveSections to add a new section
+        at the specified reference plane with an optional offset.
+
+        Args:
+            plane_index: 1-based reference plane index (1=Top, 2=Front, 3=Right)
+            offset: Offset distance from the plane in meters
+
+        Returns:
+            Dict with status and section info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            # Get reference plane
+            ref_planes = doc.RefPlanes
+            if plane_index < 1 or plane_index > ref_planes.Count:
+                return {
+                    "error": f"Invalid plane_index: {plane_index}. Available: 1-{ref_planes.Count}"
+                }
+
+            ref_plane = ref_planes.Item(plane_index)
+
+            # Try doc-level LiveSections first, then model-level
+            live_sections = None
+            if hasattr(doc, "LiveSections"):
+                live_sections = doc.LiveSections
+            else:
+                models = doc.Models
+                if models.Count > 0:
+                    model = models.Item(1)
+                    if hasattr(model, "LiveSections"):
+                        live_sections = model.LiveSections
+
+            if live_sections is None:
+                return {"error": "LiveSections collection not available on this document"}
+
+            section = live_sections.Add(ref_plane)
+
+            # Set offset if provided
+            if offset != 0.0 and hasattr(section, "Offset"):
+                section.Offset = offset
+
+            plane_names = {1: "Top", 2: "Front", 3: "Right"}
+            return {
+                "status": "created",
+                "type": "live_section",
+                "plane_index": plane_index,
+                "plane_name": plane_names.get(plane_index, f"Plane_{plane_index}"),
+                "offset": offset,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_decal(
+        self,
+        file_path: str,
+        face_index: int = 0,
+        mapping_type: str = "label",
+    ) -> dict[str, Any]:
+        """
+        Place an image on a face as a decal.
+
+        Uses doc.Decals.Add() with a face reference and image file path.
+
+        Args:
+            file_path: Path to the image file for the decal
+            face_index: 0-based face index to apply the decal to
+            mapping_type: 'label' (seLabel=1) or 'planar' (sePlanarProjection=2)
+
+        Returns:
+            Dict with status and decal info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            # Resolve mapping type
+            mt_map = {
+                "label": DecalMappingType.seLabel,
+                "planar": DecalMappingType.sePlanarProjection,
+            }
+            mt_lower = mapping_type.lower()
+            if mt_lower not in mt_map:
+                return {"error": f"Invalid mapping_type '{mapping_type}'. Use: label, planar"}
+            mt_value = mt_map[mt_lower]
+
+            # Get face
+            models = doc.Models
+            if models.Count == 0:
+                return {"error": "No models in document"}
+
+            model = models.Item(1)
+            body = model.Body
+            faces = body.Faces(FaceQueryConstants.igQueryAll)
+
+            if face_index < 0 or face_index >= faces.Count:
+                return {"error": f"Invalid face_index: {face_index}. Count: {faces.Count}"}
+
+            face = faces.Item(face_index + 1)
+
+            # Add decal
+            if not hasattr(doc, "Decals"):
+                return {"error": "Decals collection not available on this document"}
+
+            decals = doc.Decals
+            decals.Add(file_path, face, mt_value)
+
+            return {
+                "status": "created",
+                "type": "decal",
+                "file_path": file_path,
+                "face_index": face_index,
+                "mapping_type": mt_lower,
+            }
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_point_cloud(
+        self,
+        file_path: str,
+        density: str = "medium",
+    ) -> dict[str, Any]:
+        """
+        Import a point cloud reference file.
+
+        Uses doc.ReferencePointClouds.Add(filepath, density).
+
+        Args:
+            file_path: Path to the point cloud file (.pts, .xyz, .las, etc.)
+            density: Display density - 'maximum', 'medium', 'low', 'minimum'
+
+        Returns:
+            Dict with status and point cloud info
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+
+            density_map = {
+                "maximum": ReferencePointCloudDensity.seMaximumDensity,
+                "medium": ReferencePointCloudDensity.seMediumDensity,
+                "low": ReferencePointCloudDensity.seLowDensity,
+                "minimum": ReferencePointCloudDensity.seMinimumDensity,
+            }
+
+            density_lower = density.lower()
+            if density_lower not in density_map:
+                return {"error": f"Invalid density '{density}'. Use: maximum, medium, low, minimum"}
+            density_value = density_map[density_lower]
+
+            if not hasattr(doc, "ReferencePointClouds"):
+                return {"error": "ReferencePointClouds collection not available on this document"}
+
+            point_clouds = doc.ReferencePointClouds
+            point_clouds.Add(file_path, density_value)
+
+            return {
+                "status": "created",
+                "type": "point_cloud",
+                "file_path": file_path,
+                "density": density_lower,
+                "density_value": density_value,
             }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

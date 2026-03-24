@@ -622,6 +622,104 @@ def get_edge_curvature(face_index: int, edge_index: int, param: float = 0.5) -> 
     return query_manager.get_edge_curvature(face_index, edge_index, param)
 
 
+# === Rendering & Visualization ===
+
+
+def set_face_style_advanced(
+    body_index: int = 0,
+    diffuse_color: list = None,
+    ambient_color: list = None,
+    specular_color: list = None,
+    emissive_color: list = None,
+    shininess: float = None,
+) -> dict:
+    """Set advanced face style properties (diffuse, ambient, specular, emissive)."""
+    return query_manager.set_face_style_advanced(
+        body_index, diffuse_color, ambient_color, specular_color, emissive_color, shininess
+    )
+
+
+def set_face_style_texture_transform(
+    body_index: int = 0,
+    texture_offset_u: float = None,
+    texture_offset_v: float = None,
+    texture_scale_u: float = None,
+    texture_scale_v: float = None,
+    texture_rotation: float = None,
+) -> dict:
+    """Set texture offset, scale, and rotation on a body's face style."""
+    return query_manager.set_face_style_texture_transform(
+        body_index,
+        texture_offset_u,
+        texture_offset_v,
+        texture_scale_u,
+        texture_scale_v,
+        texture_rotation,
+    )
+
+
+def create_face_style(name: str, red: int = 128, green: int = 128, blue: int = 128) -> dict:
+    """Create a named face style (material appearance) with initial color."""
+    return query_manager.create_face_style(name, red, green, blue)
+
+
+def apply_face_style(style_name: str, body_index: int = 0) -> dict:
+    """Apply a named face style to a body."""
+    return query_manager.apply_face_style(style_name, body_index)
+
+
+def set_background_gradient(
+    background_type: str = "gradient",
+    top_color: list = None,
+    bottom_color: list = None,
+) -> dict:
+    """Set view background type (solid, gradient, image, skybox, panoramic) and colors."""
+    return query_manager.set_background_gradient(background_type, top_color, bottom_color)
+
+
+def set_antialiasing_level(level: str = "medium") -> dict:
+    """Set antialiasing quality (none, low, medium, high)."""
+    return query_manager.set_antialiasing_level(level)
+
+
+def set_skybox(skybox_type: str = "skybox") -> dict:
+    """Set skybox/environment type (none, skybox, single_image, spheremap, panoramic)."""
+    return query_manager.set_skybox(skybox_type)
+
+
+def create_view_style(name: str) -> dict:
+    """Create a named view style."""
+    return query_manager.create_view_style(name)
+
+
+def render_to_image_advanced(
+    file_path: str,
+    width: int = 1920,
+    height: int = 1080,
+    view_style_name: str = None,
+    antialiasing: str = None,
+) -> dict:
+    """Enhanced render-to-image with quality, resolution, and view style params."""
+    return query_manager.render_to_image_advanced(
+        file_path, width, height, view_style_name, antialiasing
+    )
+
+
+def create_live_section(plane_index: int = 1, offset: float = 0.0) -> dict:
+    """Create an interactive 3D section plane (live section)."""
+    return query_manager.create_live_section(plane_index, offset)
+
+
+def add_decal(file_path: str, face_index: int = 0, mapping_type: str = "label") -> dict:
+    """Place an image on a face as a decal."""
+    return query_manager.add_decal(file_path, face_index, mapping_type)
+
+
+def add_point_cloud(file_path: str, density: str = "medium") -> dict:
+    """Import point cloud reference data."""
+    return query_manager.add_point_cloud(file_path, density)
+
+
 # === Registration ===
 
 
@@ -752,3 +850,16 @@ def register(mcp):
     mcp.tool()(get_bspline_curve_info)
     mcp.tool()(get_bspline_surface_info)
     mcp.tool()(get_edge_curvature)
+    # Rendering & Visualization
+    mcp.tool()(set_face_style_advanced)
+    mcp.tool()(set_face_style_texture_transform)
+    mcp.tool()(create_face_style)
+    mcp.tool()(apply_face_style)
+    mcp.tool()(set_background_gradient)
+    mcp.tool()(set_antialiasing_level)
+    mcp.tool()(set_skybox)
+    mcp.tool()(create_view_style)
+    mcp.tool()(render_to_image_advanced)
+    mcp.tool()(create_live_section)
+    mcp.tool()(add_decal)
+    mcp.tool()(add_point_cloud)
