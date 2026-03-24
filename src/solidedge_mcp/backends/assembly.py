@@ -16,7 +16,14 @@ from typing import Any
 import pythoncom
 from win32com.client import VARIANT
 
-from .constants import DirectionConstants, ExtentTypeConstants
+from .constants import (
+    DirectionConstants,
+    EndCapTreatmentConstants,
+    EndCapTypeConstants,
+    ExtentTypeConstants,
+    GussetPlateAlignmentConstants,
+    GussetPlateThicknessDirConstants,
+)
 
 # Persist feature names across MCP server restarts (stdio = fresh process per session).
 # COM objects can't be serialised, but names let us give a useful "recreate" error
@@ -3057,12 +3064,14 @@ class AssemblyManager:
                     pass
                 if is_active:
                     active_name = name
-                result.append({
-                    "index": i - 1,
-                    "name": name,
-                    "type": cfg_type,
-                    "active": is_active,
-                })
+                result.append(
+                    {
+                        "index": i - 1,
+                        "name": name,
+                        "type": cfg_type,
+                        "active": is_active,
+                    }
+                )
 
             return {
                 "status": "ok",
@@ -3073,9 +3082,7 @@ class AssemblyManager:
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
 
-    def add_configuration(
-        self, name: str, config_type: int = 0
-    ) -> dict[str, Any]:
+    def add_configuration(self, name: str, config_type: int = 0) -> dict[str, Any]:
         """
         Add a new assembly configuration.
 
@@ -3334,7 +3341,9 @@ class AssemblyManager:
             for candidate in ["AssemblyPatterns", "AssemblyMirrors"]:
                 try:
                     coll = getattr(doc, candidate)
-                    add_methods = [m for m in dir(coll) if m.startswith("Add") and not m.startswith("_")]
+                    add_methods = [
+                        m for m in dir(coll) if m.startswith("Add") and not m.startswith("_")
+                    ]
                     doc_level[candidate] = {"add_methods": add_methods}
                 except Exception:
                     doc_level[candidate] = {"error": "not available"}
@@ -3377,15 +3386,9 @@ class AssemblyManager:
                 "extruded_cutouts_typeinfo": _dump_add_typeinfo(
                     asm_features.AssemblyFeaturesExtrudedCutouts
                 ),
-                "holes_typeinfo": _dump_add_typeinfo(
-                    asm_features.AssemblyFeaturesHoles
-                ),
-                "patterns_typeinfo": _dump_add_typeinfo(
-                    asm_features.AssemblyFeaturesPatterns
-                ),
-                "mirrors_typeinfo": _dump_add_typeinfo(
-                    asm_features.AssemblyFeaturesMirrors
-                ),
+                "holes_typeinfo": _dump_add_typeinfo(asm_features.AssemblyFeaturesHoles),
+                "patterns_typeinfo": _dump_add_typeinfo(asm_features.AssemblyFeaturesPatterns),
+                "mirrors_typeinfo": _dump_add_typeinfo(asm_features.AssemblyFeaturesMirrors),
             }
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}
@@ -3421,8 +3424,7 @@ class AssemblyManager:
                 return f"valid={valid} / Name={n!r}"
 
             cache_validation_detail = {
-                k: _cache_detail(v)
-                for k, v in self._asm_feature_cache.items()
+                k: _cache_detail(v) for k, v in self._asm_feature_cache.items()
             }
 
             # Raw object for type introspection — works even when stale.
@@ -3437,9 +3439,7 @@ class AssemblyManager:
                         feature_type_info[attr] = getattr(raw_feature, attr)
                     except Exception as e:
                         feature_type_info[attr] = f"error:{type(e).__name__}:{e}"
-                feature_type_info["dir"] = [
-                    a for a in dir(raw_feature) if not a.startswith("_")
-                ]
+                feature_type_info["dir"] = [a for a in dir(raw_feature) if not a.startswith("_")]
             else:
                 feature_type_info["note"] = (
                     f"Feature '{feature_names[0] if feature_names else '?'}' "
@@ -3493,7 +3493,8 @@ class AssemblyManager:
 
             # ── doc-level inspection ──────────────────────────────────────────
             doc_edit_methods = sorted(
-                a for a in dir(doc)
+                a
+                for a in dir(doc)
                 if any(kw in a.lower() for kw in ("undo", "begin", "edit", "mode"))
                 and not a.startswith("_")
             )
@@ -3532,9 +3533,7 @@ class AssemblyManager:
             attempts: dict[str, Any] = {}
 
             if feature is None:
-                attempts["_skipped"] = (
-                    f"No live feature COM reference: {feature_lookup_error}"
-                )
+                attempts["_skipped"] = f"No live feature COM reference: {feature_lookup_error}"
             else:
                 # 1–3: PatternType 0/1/2 with Profile=None
                 for pt in (0, 1, 2):
@@ -3551,14 +3550,10 @@ class AssemblyManager:
                     attempts["pt0_profile_sketch"] = {"skipped": "no accumulated sketch profile"}
 
                 # 5: pass single COM object instead of tuple
-                attempts["single_com_no_tuple"] = try_add(
-                    "single_no_tuple", 1, feature, None, 0
-                )
+                attempts["single_com_no_tuple"] = try_add("single_no_tuple", 1, feature, None, 0)
 
                 # 6: NumberOfFeatures=0, empty array — does the error change?
-                attempts["num_features_0_empty"] = try_add(
-                    "empty", 0, (), None, 0
-                )
+                attempts["num_features_0_empty"] = try_add("empty", 0, (), None, 0)
 
                 # 7: PatternType 0/1/2 with Points2d profile built on AsmRefPlanes
                 #    (profile is End()ed / consumed before the call)
@@ -3621,9 +3616,7 @@ class AssemblyManager:
             edit_mode_attempts: dict[str, Any] = {}
 
             if feature is None:
-                edit_mode_attempts["_skipped"] = (
-                    f"No live feature: {feature_lookup_error}"
-                )
+                edit_mode_attempts["_skipped"] = f"No live feature: {feature_lookup_error}"
             else:
                 for mode_name in ("EditAssembly", "ModelingInAssembly", "BeginCachedSolve"):
                     mode_result: dict[str, Any] = {}
@@ -3637,8 +3630,12 @@ class AssemblyManager:
                         f"after_{mode_name}", len(features), feature_tuple, None, 0
                     )
 
-                    for exit_name in ("EndEditAssembly", "EndModelingInAssembly",
-                                      "EndCachedSolve", "EndEdit"):
+                    for exit_name in (
+                        "EndEditAssembly",
+                        "EndModelingInAssembly",
+                        "EndCachedSolve",
+                        "EndEdit",
+                    ):
                         try:
                             getattr(doc, exit_name)()
                             mode_result["mode_exit"] = exit_name
@@ -3665,9 +3662,7 @@ class AssemblyManager:
             try:
                 am = doc.AssemblyModel
                 assembly_model_probe["am_type"] = type(am).__name__
-                assembly_model_probe["am_dir"] = [
-                    a for a in dir(am) if not a.startswith("_")
-                ]
+                assembly_model_probe["am_dir"] = [a for a in dir(am) if not a.startswith("_")]
 
                 # ── check Holes.Count on AssemblyModel ───────────────────────
                 try:
@@ -3700,8 +3695,16 @@ class AssemblyManager:
                         #   Angle, PatternType, Options)
                         try:
                             r = am_pats.AddByRectangular(
-                                1, (raw_feature,), _rp,
-                                2, 2, 0.025, 0.025, 0.0, 0, 0,
+                                1,
+                                (raw_feature,),
+                                _rp,
+                                2,
+                                2,
+                                0.025,
+                                0.025,
+                                0.0,
+                                0,
+                                0,
                             )
                             _name = None
                             try:
@@ -3709,24 +3712,30 @@ class AssemblyManager:
                             except Exception:
                                 pass
                             assembly_model_probe["am_patterns_add_rectangular"] = {
-                                "result": "success", "name": _name,
+                                "result": "success",
+                                "name": _name,
                             }
                             try:
                                 doc.Undo()
                             except Exception:
                                 pass
                         except Exception as ae:
-                            assembly_model_probe["am_patterns_add_rectangular"] = {
-                                "error": str(ae)
-                            }
+                            assembly_model_probe["am_patterns_add_rectangular"] = {"error": str(ae)}
 
                         # AddByCircular(NumberOfFeatures, FeatureArray,
                         #   RefPlane, Count, Angle, AxisPlane,
                         #   PatternType, Options, Fill)
                         try:
                             r = am_pats.AddByCircular(
-                                1, (raw_feature,), _rp,
-                                4, 90.0, None, 0, 0, False,
+                                1,
+                                (raw_feature,),
+                                _rp,
+                                4,
+                                90.0,
+                                None,
+                                0,
+                                0,
+                                False,
                             )
                             _name = None
                             try:
@@ -3734,16 +3743,15 @@ class AssemblyManager:
                             except Exception:
                                 pass
                             assembly_model_probe["am_patterns_add_circular"] = {
-                                "result": "success", "name": _name,
+                                "result": "success",
+                                "name": _name,
                             }
                             try:
                                 doc.Undo()
                             except Exception:
                                 pass
                         except Exception as ae:
-                            assembly_model_probe["am_patterns_add_circular"] = {
-                                "error": str(ae)
-                            }
+                            assembly_model_probe["am_patterns_add_circular"] = {"error": str(ae)}
                     else:
                         assembly_model_probe["am_patterns_add_rectangular"] = {
                             "skipped": "no raw_feature in cache"
@@ -3779,16 +3787,15 @@ class AssemblyManager:
                             except Exception:
                                 pass
                             assembly_model_probe["am_mirrorcopies_add"] = {
-                                "result": "success", "name": name_r,
+                                "result": "success",
+                                "name": name_r,
                             }
                             try:
                                 doc.Undo()
                             except Exception:
                                 pass
                         except Exception as me:
-                            assembly_model_probe["am_mirrorcopies_add"] = {
-                                "error": str(me)
-                            }
+                            assembly_model_probe["am_mirrorcopies_add"] = {"error": str(me)}
                     else:
                         assembly_model_probe["am_mirrorcopies_add"] = {
                             "skipped": "no raw_feature in cache"
@@ -3798,9 +3805,7 @@ class AssemblyManager:
 
                 # ── cross-check: asm_features Holes count vs am.Holes count ──
                 try:
-                    af_holes_count = (
-                        asm_features.AssemblyFeaturesHoles.Count
-                    )
+                    af_holes_count = asm_features.AssemblyFeaturesHoles.Count
                     assembly_model_probe["af_holes_count"] = af_holes_count
                 except Exception as e:
                     assembly_model_probe["af_holes_count_error"] = str(e)
@@ -3870,22 +3875,24 @@ class AssemblyManager:
             if direction == "Reverse":
                 dir_const = DirectionConstants.igLeft
 
-            extent = ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            extent = (
+                ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            )
 
             cutouts = asm_features.AssemblyFeaturesExtrudedCutouts
             _feature = cutouts.Add(
-                len(scope_parts),   # nNumScopeParts
-                scope_parts,        # pScopeParts
-                1,                  # nNumProfiles
-                (profile,),         # pProfiles
-                extent,             # ExtentType
-                dir_const,          # pExtentSide
-                dir_const,          # profileSide
-                depth,              # pdDistance
-                None,               # pKeyPoint
-                None,               # pKeyPointFlags
-                None,               # pFromSurfOrPlane
-                None,               # pToSurfOrPlane
+                len(scope_parts),  # nNumScopeParts
+                scope_parts,  # pScopeParts
+                1,  # nNumProfiles
+                (profile,),  # pProfiles
+                extent,  # ExtentType
+                dir_const,  # pExtentSide
+                dir_const,  # profileSide
+                depth,  # pdDistance
+                None,  # pKeyPoint
+                None,  # pKeyPointFlags
+                None,  # pFromSurfOrPlane
+                None,  # pToSurfOrPlane
             )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
@@ -4001,7 +4008,9 @@ class AssemblyManager:
             if direction == "Reverse":
                 dir_const = DirectionConstants.igLeft
 
-            extent = ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            extent = (
+                ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
+            )
 
             holes = asm_features.AssemblyFeaturesHoles
             # Real signature (12 params, differs from ExtrudedCutouts):
@@ -4011,18 +4020,18 @@ class AssemblyManager:
             # pHoledata is a hole definition object; passing None to test
             # whether SE accepts a plain circular profile via pProfiles alone.
             _feature = holes.Add(
-                len(scope_parts),   # nNumScopeParts
-                scope_parts,        # pScopeParts
-                1,                  # nNumProfiles
-                (profile,),         # pProfiles
-                dir_const,          # pExtentSide
-                None,               # pHoledata (None = rely on pProfiles)
-                extent,             # ExtentType
-                depth,              # pHoleDepth
-                None,               # pFromSurfOrPlane
-                None,               # pToSurfOrPlane
-                None,               # pKeyPoint
-                None,               # pKeyPointFlags
+                len(scope_parts),  # nNumScopeParts
+                scope_parts,  # pScopeParts
+                1,  # nNumProfiles
+                (profile,),  # pProfiles
+                dir_const,  # pExtentSide
+                None,  # pHoledata (None = rely on pProfiles)
+                extent,  # ExtentType
+                depth,  # pHoleDepth
+                None,  # pFromSurfOrPlane
+                None,  # pToSurfOrPlane
+                None,  # pKeyPoint
+                None,  # pKeyPointFlags
             )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
@@ -4043,8 +4052,16 @@ class AssemblyManager:
                 # AddByRectangular — 2×2 grid at 25 mm spacing
                 try:
                     _pr = _am.Patterns.AddByRectangular(
-                        1, (_feature,), _rp,
-                        2, 2, 0.025, 0.025, 0.0, 0, 0,
+                        1,
+                        (_feature,),
+                        _rp,
+                        2,
+                        2,
+                        0.025,
+                        0.025,
+                        0.0,
+                        0,
+                        0,
                     )
                     _live_probe["AddByRectangular"] = "SUCCESS: " + str(type(_pr))
                     try:
@@ -4057,8 +4074,15 @@ class AssemblyManager:
                 # AddByCircular — 4 instances, 90° each
                 try:
                     _pc = _am.Patterns.AddByCircular(
-                        1, (_feature,), _rp,
-                        4, 90.0, None, 0, 0, False,
+                        1,
+                        (_feature,),
+                        _rp,
+                        4,
+                        90.0,
+                        None,
+                        0,
+                        0,
+                        False,
                     )
                     _live_probe["AddByCircular"] = "SUCCESS: " + str(type(_pc))
                     try:
@@ -4160,8 +4184,7 @@ class AssemblyManager:
             if direction == "Reverse":
                 dir_const = DirectionConstants.igLeft
             extent = (
-                ExtentTypeConstants.igThroughAll if through_all
-                else ExtentTypeConstants.igFinite
+                ExtentTypeConstants.igThroughAll if through_all else ExtentTypeConstants.igFinite
             )
 
             try:
@@ -4184,16 +4207,28 @@ class AssemblyManager:
                         prof.End(0)
 
                         _feat = holes.Add(
-                            len(scope_parts), scope_parts,
-                            1, (prof,),
-                            dir_const, None, extent, depth,
-                            None, None, None, None,
+                            len(scope_parts),
+                            scope_parts,
+                            1,
+                            (prof,),
+                            dir_const,
+                            None,
+                            extent,
+                            depth,
+                            None,
+                            None,
+                            None,
+                            None,
                         )
                         if _feat is None:
-                            errors.append({
-                                "grid": [xi, yi], "cx": cx, "cy": cy,
-                                "error": "COM returned None",
-                            })
+                            errors.append(
+                                {
+                                    "grid": [xi, yi],
+                                    "cx": cx,
+                                    "cy": cy,
+                                    "error": "COM returned None",
+                                }
+                            )
                         else:
                             _fname = getattr(_feat, "Name", None)
                             if _fname:
@@ -4203,10 +4238,14 @@ class AssemblyManager:
                             else:
                                 created.append(f"hole_{xi}_{yi}")
                     except Exception as he:
-                        errors.append({
-                            "grid": [xi, yi], "cx": cx, "cy": cy,
-                            "error": str(he),
-                        })
+                        errors.append(
+                            {
+                                "grid": [xi, yi],
+                                "cx": cx,
+                                "cy": cy,
+                                "error": str(he),
+                            }
+                        )
                     finally:
                         if ps is not None:
                             try:
@@ -4272,18 +4311,18 @@ class AssemblyManager:
 
             cutouts = asm_features.AssemblyFeaturesRevolvedCutouts
             _feature = cutouts.Add(
-                len(scope_parts),           # nNumScopeParts
-                scope_parts,                # pScopeParts
-                1,                          # nNumProfiles
-                (profile,),                 # pProfiles
+                len(scope_parts),  # nNumScopeParts
+                scope_parts,  # pScopeParts
+                1,  # nNumProfiles
+                (profile,),  # pProfiles
                 ExtentTypeConstants.igFinite,  # ExtentType
-                dir_const,                  # pExtentSide
-                dir_const,                  # profileSide
-                angle_rad,                  # pdAngle
-                None,                       # pKeyPoint
-                None,                       # pKeyPointFlags
-                None,                       # pFromSurfOrPlane
-                None,                       # pToSurfOrPlane
+                dir_const,  # pExtentSide
+                dir_const,  # profileSide
+                angle_rad,  # pdAngle
+                None,  # pKeyPoint
+                None,  # pKeyPointFlags
+                None,  # pFromSurfOrPlane
+                None,  # pToSurfOrPlane
             )
             if _feature is None:
                 return {"error": "Feature creation failed: COM returned None"}
@@ -4365,13 +4404,16 @@ class AssemblyManager:
     def _validate_com_object(obj) -> bool:
         """Return True if the COM object is still alive (not stale)."""
         import logging as _logging
+
         try:
             _ = obj.Name
             return True
         except Exception as e:
             _logging.warning(
                 "COM validation failed: %s: %s  (obj type=%s)",
-                type(e).__name__, e, type(obj).__name__,
+                type(e).__name__,
+                e,
+                type(obj).__name__,
             )
             return False
 
@@ -4453,12 +4495,10 @@ class AssemblyManager:
             # 3. never_found: name has never been seen
             truly_stale = [n for n in not_found if n in stale]
             from_prev_session = [
-                n for n in not_found
-                if n not in stale and n in self._persistent_feature_names
+                n for n in not_found if n not in stale and n in self._persistent_feature_names
             ]
             never_found = [
-                n for n in not_found
-                if n not in stale and n not in self._persistent_feature_names
+                n for n in not_found if n not in stale and n not in self._persistent_feature_names
             ]
             available = sorted(found.keys() | name_map.keys())
             parts = []
@@ -4475,9 +4515,7 @@ class AssemblyManager:
                     "COM reference."
                 )
             if never_found:
-                parts.append(
-                    f"Feature(s) {never_found} not found. Available: {available}"
-                )
+                parts.append(f"Feature(s) {never_found} not found. Available: {available}")
             raise RuntimeError("  ".join(parts))
 
         return result
@@ -4618,28 +4656,426 @@ class AssemblyManager:
 
             # Prune stale cache entries before building _cached.
             stale_keys = [
-                n for n, obj in self._asm_feature_cache.items()
+                n
+                for n, obj in self._asm_feature_cache.items()
                 if not self._validate_com_object(obj)
             ]
             for k in stale_keys:
                 del self._asm_feature_cache[k]
 
             # Features created this session but not enumerable via collections.
-            unlisted = sorted(
-                n for n in self._asm_feature_cache if n not in listed_names
-            )
+            unlisted = sorted(n for n in self._asm_feature_cache if n not in listed_names)
             if unlisted:
                 result["_cached"] = unlisted
 
             # Features known from a previous server session (name persisted on
             # disk) but for which we have no live COM reference right now.
             prev_session = sorted(
-                n for n in self._persistent_feature_names
+                n
+                for n in self._persistent_feature_names
                 if n not in listed_names and n not in self._asm_feature_cache
             )
             if prev_session:
                 result["_persistent_stale"] = prev_session
 
             return {"status": "success", "features": result}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    # ========================================================================
+    # STRUCTURAL FRAMES
+    # ========================================================================
+
+    def _get_structural_frames(self, doc: Any) -> Any:
+        """Get the StructuralFrames collection, raising if unavailable."""
+        if not hasattr(doc, "StructuralFrames"):
+            raise AttributeError(
+                "Active document does not support structural frames (not an assembly?)"
+            )
+        return doc.StructuralFrames
+
+    def _get_frame_by_index(self, frames: Any, frame_index: int) -> Any:
+        """Return a single frame by 0-based index, raising on bad index."""
+        if frame_index < 0 or frame_index >= frames.Count:
+            raise IndexError(f"Frame index {frame_index} out of range (0..{frames.Count - 1})")
+        return frames.Item(frame_index + 1)  # 1-based COM
+
+    def create_structural_frame(
+        self,
+        cross_section_path: str,
+        line_segments: list[list[float]] | None = None,
+        orientation: str = "XY",
+    ) -> dict[str, Any]:
+        """
+        Create a structural frame from a cross-section profile and path segments.
+
+        The cross-section file (.par) defines the beam profile shape.  Path
+        segments are pairs of 3D points defining the frame skeleton.
+
+        Uses ``doc.StructuralFrames.Add(partFile, numPaths, pathArray)``.
+
+        Args:
+            cross_section_path: File path to the cross-section part (.par).
+            line_segments: List of segments, each a list of 6 floats
+                ``[x1, y1, z1, x2, y2, z2]`` in metres.  If *None*, an
+                empty frame is created (unlikely to succeed in practice).
+            orientation: Cross-section orientation: ``"XY"``, ``"YZ"``, or
+                ``"XZ"``.  Default ``"XY"``.
+
+        Returns:
+            Dict with ``status`` and frame details on success, or ``error``.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            frames = self._get_structural_frames(doc)
+
+            # Build path array from line segments
+            if line_segments is None:
+                line_segments = []
+
+            num_paths = len(line_segments)
+            path_array: list[float] = []
+            for seg in line_segments:
+                if len(seg) != 6:
+                    return {
+                        "error": f"Each line segment must have 6 floats "
+                        f"[x1,y1,z1,x2,y2,z2], got {len(seg)}"
+                    }
+                path_array.extend(seg)
+
+            frame = frames.Add(cross_section_path, num_paths, path_array)
+            if frame is None:
+                return {"error": "Structural frame creation failed: COM returned None"}
+
+            frame_name = ""
+            with contextlib.suppress(Exception):
+                frame_name = frame.Name
+
+            return {
+                "status": "created",
+                "type": "structural_frame",
+                "name": frame_name,
+                "cross_section": cross_section_path,
+                "orientation": orientation,
+                "num_paths": num_paths,
+                "total_frames": frames.Count,
+            }
+        except AttributeError as e:
+            return {"error": str(e)}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_line_segment(
+        self,
+        frame_index: int,
+        x1: float,
+        y1: float,
+        z1: float,
+        x2: float,
+        y2: float,
+        z2: float,
+    ) -> dict[str, Any]:
+        """
+        Create a line segment path for a structural frame.
+
+        Adds a straight-line path between two 3D points to an existing
+        structural frame's ``LineSegments`` collection.
+
+        Args:
+            frame_index: 0-based index of the structural frame.
+            x1, y1, z1: Start point coordinates in metres.
+            x2, y2, z2: End point coordinates in metres.
+
+        Returns:
+            Dict with ``status`` and segment details on success, or ``error``.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            frames = self._get_structural_frames(doc)
+            frame = self._get_frame_by_index(frames, frame_index)
+
+            if not hasattr(frame, "LineSegments"):
+                return {"error": "Frame does not expose LineSegments collection"}
+
+            segments = frame.LineSegments
+            start_point = [x1, y1, z1]
+            end_point = [x2, y2, z2]
+
+            seg = segments.Add(start_point, end_point)
+            if seg is None:
+                return {"error": "Line segment creation failed: COM returned None"}
+
+            seg_name = ""
+            with contextlib.suppress(Exception):
+                seg_name = seg.Name
+
+            return {
+                "status": "created",
+                "type": "line_segment",
+                "name": seg_name,
+                "start": start_point,
+                "end": end_point,
+                "frame_index": frame_index,
+                "total_segments": segments.Count,
+            }
+        except (AttributeError, IndexError) as e:
+            return {"error": str(e)}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def create_arc_segment(
+        self,
+        frame_index: int,
+        start_x: float,
+        start_y: float,
+        start_z: float,
+        end_x: float,
+        end_y: float,
+        end_z: float,
+        mid_x: float,
+        mid_y: float,
+        mid_z: float,
+    ) -> dict[str, Any]:
+        """
+        Create a curved arc segment path for a structural frame.
+
+        Adds an arc path defined by start, end, and mid (through) points
+        to an existing structural frame's ``ArcSegments`` collection.
+
+        Args:
+            frame_index: 0-based index of the structural frame.
+            start_x, start_y, start_z: Arc start point (metres).
+            end_x, end_y, end_z: Arc end point (metres).
+            mid_x, mid_y, mid_z: Arc midpoint / through point (metres).
+
+        Returns:
+            Dict with ``status`` and segment details on success, or ``error``.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            frames = self._get_structural_frames(doc)
+            frame = self._get_frame_by_index(frames, frame_index)
+
+            if not hasattr(frame, "ArcSegments"):
+                return {"error": "Frame does not expose ArcSegments collection"}
+
+            arc_segments = frame.ArcSegments
+            start_point = [start_x, start_y, start_z]
+            end_point = [end_x, end_y, end_z]
+            mid_point = [mid_x, mid_y, mid_z]
+
+            seg = arc_segments.Add(start_point, end_point, mid_point)
+            if seg is None:
+                return {"error": "Arc segment creation failed: COM returned None"}
+
+            seg_name = ""
+            with contextlib.suppress(Exception):
+                seg_name = seg.Name
+
+            return {
+                "status": "created",
+                "type": "arc_segment",
+                "name": seg_name,
+                "start": start_point,
+                "end": end_point,
+                "mid": mid_point,
+                "frame_index": frame_index,
+                "total_arc_segments": arc_segments.Count,
+            }
+        except (AttributeError, IndexError) as e:
+            return {"error": str(e)}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def list_structural_frames(self) -> dict[str, Any]:
+        """
+        List all structural frames in the active assembly.
+
+        Enumerates the ``doc.StructuralFrames`` collection and returns
+        summary information for each frame.
+
+        Returns:
+            Dict with ``status``, ``count``, and ``frames`` list.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            frames = self._get_structural_frames(doc)
+            count = frames.Count
+            result = []
+            for i in range(1, count + 1):
+                frame = frames.Item(i)
+                info: dict[str, Any] = {"index": i - 1}
+
+                with contextlib.suppress(Exception):
+                    info["name"] = frame.Name
+                with contextlib.suppress(Exception):
+                    info["line_segment_count"] = frame.LineSegments.Count
+                with contextlib.suppress(Exception):
+                    info["arc_segment_count"] = frame.ArcSegments.Count
+                with contextlib.suppress(Exception):
+                    info["end_cap_count"] = frame.EndCaps.Count
+
+                result.append(info)
+
+            return {"status": "success", "count": count, "frames": result}
+        except AttributeError as e:
+            return {"error": str(e)}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_end_cap(
+        self,
+        frame_index: int,
+        segment_index: int = 0,
+        cap_type: str = "Inward",
+        treatment: str = "None",
+        thickness: float = 0.003,
+    ) -> dict[str, Any]:
+        """
+        Add an end cap treatment to a structural frame member.
+
+        Accesses the frame's ``EndCaps`` collection and adds an end cap
+        at the specified segment.
+
+        Args:
+            frame_index: 0-based index of the structural frame.
+            segment_index: 0-based index of the segment to cap.
+            cap_type: ``"Inward"`` or ``"Outward"``.  Default ``"Inward"``.
+            treatment: Corner treatment: ``"None"``, ``"Chamfer"``, or
+                ``"Fillet"``.  Default ``"None"``.
+            thickness: End cap plate thickness in metres.  Default 0.003 (3 mm).
+
+        Returns:
+            Dict with ``status`` and end cap details on success, or ``error``.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            frames = self._get_structural_frames(doc)
+            frame = self._get_frame_by_index(frames, frame_index)
+
+            if not hasattr(frame, "EndCaps"):
+                return {"error": "Frame does not expose EndCaps collection"}
+
+            end_caps = frame.EndCaps
+
+            cap_type_map = {
+                "INWARD": EndCapTypeConstants.Inward,
+                "OUTWARD": EndCapTypeConstants.Outward,
+            }
+            cap_type_const = cap_type_map.get(cap_type.upper(), EndCapTypeConstants.Inward)
+
+            treatment_map = {
+                "NONE": EndCapTreatmentConstants.NoCornerTreatment,
+                "CHAMFER": EndCapTreatmentConstants.ApplyChamfer,
+                "FILLET": EndCapTreatmentConstants.ApplyFillet,
+            }
+            treatment_const = treatment_map.get(
+                treatment.upper(), EndCapTreatmentConstants.NoCornerTreatment
+            )
+
+            cap = end_caps.Add(segment_index + 1, cap_type_const, treatment_const, thickness)
+            if cap is None:
+                return {"error": "End cap creation failed: COM returned None"}
+
+            cap_name = ""
+            with contextlib.suppress(Exception):
+                cap_name = cap.Name
+
+            return {
+                "status": "created",
+                "type": "end_cap",
+                "name": cap_name,
+                "frame_index": frame_index,
+                "segment_index": segment_index,
+                "cap_type": cap_type,
+                "treatment": treatment,
+                "thickness": thickness,
+                "total_end_caps": end_caps.Count,
+            }
+        except (AttributeError, IndexError) as e:
+            return {"error": str(e)}
+        except Exception as e:
+            return {"error": str(e), "traceback": traceback.format_exc()}
+
+    def add_gusset_plate(
+        self,
+        frame_index: int,
+        thickness: float = 0.005,
+        alignment: str = "Center",
+        thickness_direction: str = "Center",
+    ) -> dict[str, Any]:
+        """
+        Add a gusset plate at a structural frame junction.
+
+        Accesses the frame's ``GussetPlates`` (or ``AsmGussetPlateCollection``)
+        and adds a gusset plate with the specified parameters.
+
+        Args:
+            frame_index: 0-based index of the structural frame.
+            thickness: Plate thickness in metres.  Default 0.005 (5 mm).
+            alignment: Plate alignment: ``"Center"``, ``"Right"``, or
+                ``"Left"``.  Default ``"Center"``.
+            thickness_direction: Thickness direction: ``"Center"``,
+                ``"Right"``, or ``"Left"``.  Default ``"Center"``.
+
+        Returns:
+            Dict with ``status`` and gusset plate details on success,
+            or ``error``.
+        """
+        try:
+            doc = self.doc_manager.get_active_document()
+            frames = self._get_structural_frames(doc)
+            frame = self._get_frame_by_index(frames, frame_index)
+
+            # Try GussetPlates or AsmGussetPlateCollection
+            gusset_collection = None
+            for attr_name in ("GussetPlates", "AsmGussetPlateCollection"):
+                if hasattr(frame, attr_name):
+                    gusset_collection = getattr(frame, attr_name)
+                    break
+
+            if gusset_collection is None:
+                return {"error": "Frame does not expose a gusset plate collection"}
+
+            alignment_map = {
+                "CENTER": GussetPlateAlignmentConstants.GussetPlateAlignType_Center,
+                "RIGHT": GussetPlateAlignmentConstants.GussetPlateAlignType_Right,
+                "LEFT": GussetPlateAlignmentConstants.GussetPlateAlignType_Left,
+            }
+            alignment_const = alignment_map.get(
+                alignment.upper(),
+                GussetPlateAlignmentConstants.GussetPlateAlignType_Center,
+            )
+
+            dir_map = {
+                "CENTER": GussetPlateThicknessDirConstants.GussetPlateDir_Center,
+                "RIGHT": GussetPlateThicknessDirConstants.GussetPlateDir_Right,
+                "LEFT": GussetPlateThicknessDirConstants.GussetPlateDir_Left,
+            }
+            dir_const = dir_map.get(
+                thickness_direction.upper(),
+                GussetPlateThicknessDirConstants.GussetPlateDir_Center,
+            )
+
+            plate = gusset_collection.Add(thickness, alignment_const, dir_const)
+            if plate is None:
+                return {"error": "Gusset plate creation failed: COM returned None"}
+
+            plate_name = ""
+            with contextlib.suppress(Exception):
+                plate_name = plate.Name
+
+            return {
+                "status": "created",
+                "type": "gusset_plate",
+                "name": plate_name,
+                "frame_index": frame_index,
+                "thickness": thickness,
+                "alignment": alignment,
+                "thickness_direction": thickness_direction,
+                "total_gusset_plates": gusset_collection.Count,
+            }
+        except (AttributeError, IndexError) as e:
+            return {"error": str(e)}
         except Exception as e:
             return {"error": str(e), "traceback": traceback.format_exc()}

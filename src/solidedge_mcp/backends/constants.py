@@ -31,9 +31,9 @@ class RefPlaneConstants:
 # in the user-expected +Y direction.
 PLANE_AXIS_MAP = {
     # plane_index: (local_x_world, local_y_world, normal_world)
-    1: ("world +X", "world +Y", "world +Z"),   # Top
-    2: ("world +Y", "world +Z", "world +X"),   # Right
-    3: ("world +X", "world +Z", "world -Y"),   # Front (normal is -Y)
+    1: ("world +X", "world +Y", "world +Z"),  # Top
+    2: ("world +Y", "world +Z", "world +X"),  # Right
+    3: ("world +X", "world +Z", "world -Y"),  # Front (normal is -Y)
 }
 
 
@@ -353,3 +353,92 @@ class SaveAsConstants:
 
     SaveAs = 0
     SaveCopyAs = 1
+
+
+# ============================================================================
+# STRUCTURAL FRAME CONSTANTS
+# ============================================================================
+
+
+class StructuralFrameEndConditionConstants:
+    """Frame end condition types.
+
+    Source: constant.tlb / StructuralFrameEndConditionConstants (12 values)
+    """
+
+    seMiter = 0
+    seButt1 = 1
+    seButt2 = 2
+    seNone = 3
+    seRadius = 4
+    seCope1 = 5
+    seCope2 = 6
+    seCope3 = 7
+    seCope4 = 8
+    seCompound1 = 9
+    seCompound2 = 10
+    seCompound3 = 11
+
+
+class StructuralFrameOrientationConstants:
+    """Frame cross-section orientation.
+
+    Source: constant.tlb / StructuralFrameOrientationConstants (3 values)
+    """
+
+    seOrientXY = 0
+    seOrientYZ = 1
+    seOrientXZ = 2
+
+
+class StructuralFrameExtendTrimPositionConstants:
+    """Frame extend/trim position.
+
+    Source: constant.tlb / StructuralFrameExtendTrimPositionConstants (2 values)
+    """
+
+    startPosition = 0
+    endPosition = 1
+
+
+class EndCapTypeConstants:
+    """End cap type constants.
+
+    Source: constant.tlb / EndCapTypeConstants (2 values)
+    """
+
+    Inward = 0
+    Outward = 1
+
+
+class EndCapTreatmentConstants:
+    """End cap corner treatment constants.
+
+    Source: constant.tlb / EndCapTreatmentConstants (3 values)
+    """
+
+    NoCornerTreatment = 0
+    ApplyChamfer = 1
+    ApplyFillet = 2
+
+
+class GussetPlateAlignmentConstants:
+    """Gusset plate alignment constants.
+
+    Source: constant.tlb / GussetPlateAlignmentConstants (3 values)
+    """
+
+    GussetPlateAlignType_Center = 0
+    GussetPlateAlignType_Right = 1
+    GussetPlateAlignType_Left = 2
+
+
+class GussetPlateThicknessDirConstants:
+    """Gusset plate thickness direction constants.
+
+    Source: constant.tlb / GussetPlateThicknessDirConstants (3 values)
+    """
+
+    GussetPlateDir_Center = 0
+    GussetPlateDir_Right = 1
+    GussetPlateDir_Left = 2

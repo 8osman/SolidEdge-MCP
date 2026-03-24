@@ -700,10 +700,17 @@ def assembly_create_hole_pattern(
         through_all: If True, drill through all components
     """
     return assembly_manager.create_assembly_hole_pattern(
-        x_count, x_spacing, y_count, y_spacing,
-        depth, circle_radius,
-        center_x, center_y, plane_index,
-        direction, through_all,
+        x_count,
+        x_spacing,
+        y_count,
+        y_spacing,
+        depth,
+        circle_radius,
+        center_x,
+        center_y,
+        plane_index,
+        direction,
+        through_all,
     )
 
 
@@ -717,6 +724,90 @@ def assembly_list_features() -> dict:
     assembly_create_mirror and assembly_create_pattern_*.
     """
     return assembly_manager.list_assembly_features()
+
+
+# ============================================================================
+# STRUCTURAL FRAMES
+# ============================================================================
+
+
+def assembly_create_structural_frame(
+    cross_section_path: str,
+    line_segments: list[list[float]] | None = None,
+    orientation: str = "XY",
+) -> dict:
+    """Create a structural frame from a cross-section profile (.par) and path segments.
+
+    Each line segment is [x1, y1, z1, x2, y2, z2] in metres.
+    Orientation: 'XY', 'YZ', or 'XZ'.
+    """
+    return assembly_manager.create_structural_frame(cross_section_path, line_segments, orientation)
+
+
+def assembly_create_line_segment(
+    frame_index: int,
+    x1: float,
+    y1: float,
+    z1: float,
+    x2: float,
+    y2: float,
+    z2: float,
+) -> dict:
+    """Create a straight line segment path on a structural frame.
+
+    frame_index is 0-based. All coordinates are in metres.
+    """
+    return assembly_manager.create_line_segment(frame_index, x1, y1, z1, x2, y2, z2)
+
+
+def assembly_create_arc_segment(
+    frame_index: int,
+    start_x: float,
+    start_y: float,
+    start_z: float,
+    end_x: float,
+    end_y: float,
+    end_z: float,
+    mid_x: float,
+    mid_y: float,
+    mid_z: float,
+) -> dict:
+    """Create a curved arc segment path on a structural frame (0-based index). Coords in metres."""
+    return assembly_manager.create_arc_segment(
+        frame_index, start_x, start_y, start_z, end_x, end_y, end_z, mid_x, mid_y, mid_z
+    )
+
+
+def assembly_list_structural_frames() -> dict:
+    """List all structural frames in the active assembly."""
+    return assembly_manager.list_structural_frames()
+
+
+def assembly_add_end_cap(
+    frame_index: int,
+    segment_index: int = 0,
+    cap_type: str = "Inward",
+    treatment: str = "None",
+    thickness: float = 0.003,
+) -> dict:
+    """Add an end cap to a structural frame segment.
+
+    cap_type: 'Inward' or 'Outward'. treatment: 'None', 'Chamfer', or 'Fillet'.
+    """
+    return assembly_manager.add_end_cap(frame_index, segment_index, cap_type, treatment, thickness)
+
+
+def assembly_add_gusset_plate(
+    frame_index: int,
+    thickness: float = 0.005,
+    alignment: str = "Center",
+    thickness_direction: str = "Center",
+) -> dict:
+    """Add a gusset plate at a structural frame junction.
+
+    alignment and thickness_direction: 'Center', 'Right', or 'Left'.
+    """
+    return assembly_manager.add_gusset_plate(frame_index, thickness, alignment, thickness_direction)
 
 
 def register(mcp):
@@ -809,3 +900,10 @@ def register(mcp):
     mcp.tool()(assembly_create_pattern_circular)
     mcp.tool()(assembly_create_hole_pattern)
     mcp.tool()(assembly_list_features)
+    # Structural Frames (6)
+    mcp.tool()(assembly_create_structural_frame)
+    mcp.tool()(assembly_create_line_segment)
+    mcp.tool()(assembly_create_arc_segment)
+    mcp.tool()(assembly_list_structural_frames)
+    mcp.tool()(assembly_add_end_cap)
+    mcp.tool()(assembly_add_gusset_plate)

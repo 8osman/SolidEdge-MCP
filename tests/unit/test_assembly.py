@@ -2180,3 +2180,521 @@ class TestGetOccurrence:
         result = am.get_occurrence(99999)
         assert "error" in result
         assert "ID not found" in result["error"]
+
+
+# ============================================================================
+# STRUCTURAL FRAMES
+# ============================================================================
+
+
+class TestCreateStructuralFrame:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock()
+        frame.Name = "Frame1"
+
+        frames = MagicMock()
+        frames.Add.return_value = frame
+        frames.Count = 1
+        doc.StructuralFrames = frames
+
+        result = am.create_structural_frame(
+            "C:/sections/angle.par",
+            line_segments=[[0, 0, 0, 1, 0, 0], [1, 0, 0, 1, 1, 0]],
+            orientation="XY",
+        )
+        assert result["status"] == "created"
+        assert result["name"] == "Frame1"
+        assert result["cross_section"] == "C:/sections/angle.par"
+        assert result["num_paths"] == 2
+        frames.Add.assert_called_once()
+
+    def test_no_segments(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock()
+        frame.Name = "EmptyFrame"
+
+        frames = MagicMock()
+        frames.Add.return_value = frame
+        frames.Count = 1
+        doc.StructuralFrames = frames
+
+        result = am.create_structural_frame("C:/sections/ibeam.par")
+        assert result["status"] == "created"
+        assert result["num_paths"] == 0
+
+    def test_invalid_segment_length(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        doc.StructuralFrames = frames
+
+        result = am.create_structural_frame(
+            "C:/sections/angle.par",
+            line_segments=[[0, 0, 0]],  # only 3 coords, need 6
+        )
+        assert "error" in result
+        assert "6 floats" in result["error"]
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Add.return_value = None
+        doc.StructuralFrames = frames
+
+        result = am.create_structural_frame("C:/sections/angle.par", [[0, 0, 0, 1, 0, 0]])
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.StructuralFrames
+
+        result = am.create_structural_frame("C:/sections/angle.par")
+        assert "error" in result
+
+    def test_orientation_yz(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock()
+        frame.Name = "YZFrame"
+
+        frames = MagicMock()
+        frames.Add.return_value = frame
+        frames.Count = 1
+        doc.StructuralFrames = frames
+
+        result = am.create_structural_frame(
+            "C:/sections/channel.par",
+            line_segments=[[0, 0, 0, 0, 1, 0]],
+            orientation="YZ",
+        )
+        assert result["status"] == "created"
+        assert result["orientation"] == "YZ"
+
+
+class TestCreateLineSegment:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        seg = MagicMock()
+        seg.Name = "Seg1"
+
+        line_segments = MagicMock()
+        line_segments.Add.return_value = seg
+        line_segments.Count = 1
+
+        frame = MagicMock()
+        frame.LineSegments = line_segments
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.create_line_segment(0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+        assert result["status"] == "created"
+        assert result["type"] == "line_segment"
+        assert result["start"] == [0.0, 0.0, 0.0]
+        assert result["end"] == [1.0, 0.0, 0.0]
+        assert result["frame_index"] == 0
+
+    def test_frame_out_of_range(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Count = 1
+        doc.StructuralFrames = frames
+
+        result = am.create_line_segment(5, 0, 0, 0, 1, 0, 0)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_negative_index(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Count = 2
+        doc.StructuralFrames = frames
+
+        result = am.create_line_segment(-1, 0, 0, 0, 1, 0, 0)
+        assert "error" in result
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        line_segments = MagicMock()
+        line_segments.Add.return_value = None
+
+        frame = MagicMock()
+        frame.LineSegments = line_segments
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.create_line_segment(0, 0, 0, 0, 1, 0, 0)
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.StructuralFrames
+
+        result = am.create_line_segment(0, 0, 0, 0, 1, 0, 0)
+        assert "error" in result
+
+    def test_no_line_segments_collection(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock(spec=[])  # no attributes
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.create_line_segment(0, 0, 0, 0, 1, 0, 0)
+        assert "error" in result
+        assert "LineSegments" in result["error"]
+
+
+class TestCreateArcSegment:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        seg = MagicMock()
+        seg.Name = "Arc1"
+
+        arc_segments = MagicMock()
+        arc_segments.Add.return_value = seg
+        arc_segments.Count = 1
+
+        frame = MagicMock()
+        frame.ArcSegments = arc_segments
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.create_arc_segment(0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.5, 0.5, 0.0)
+        assert result["status"] == "created"
+        assert result["type"] == "arc_segment"
+        assert result["start"] == [0.0, 0.0, 0.0]
+        assert result["end"] == [1.0, 0.0, 0.0]
+        assert result["mid"] == [0.5, 0.5, 0.0]
+        assert result["frame_index"] == 0
+
+    def test_frame_out_of_range(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Count = 2
+        doc.StructuralFrames = frames
+
+        result = am.create_arc_segment(3, 0, 0, 0, 1, 0, 0, 0.5, 0.5, 0)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        arc_segments = MagicMock()
+        arc_segments.Add.return_value = None
+
+        frame = MagicMock()
+        frame.ArcSegments = arc_segments
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.create_arc_segment(0, 0, 0, 0, 1, 0, 0, 0.5, 0.5, 0)
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.StructuralFrames
+
+        result = am.create_arc_segment(0, 0, 0, 0, 1, 0, 0, 0.5, 0.5, 0)
+        assert "error" in result
+
+    def test_no_arc_segments_collection(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock(spec=[])  # no attributes
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.create_arc_segment(0, 0, 0, 0, 1, 0, 0, 0.5, 0.5, 0)
+        assert "error" in result
+        assert "ArcSegments" in result["error"]
+
+
+class TestListStructuralFrames:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        frame1 = MagicMock()
+        frame1.Name = "Frame_A"
+        frame1.LineSegments.Count = 3
+        frame1.ArcSegments.Count = 1
+        frame1.EndCaps.Count = 2
+
+        frame2 = MagicMock()
+        frame2.Name = "Frame_B"
+        frame2.LineSegments.Count = 1
+        frame2.ArcSegments.Count = 0
+        frame2.EndCaps.Count = 0
+
+        frames = MagicMock()
+        frames.Count = 2
+        frames.Item.side_effect = lambda i: [None, frame1, frame2][i]
+        doc.StructuralFrames = frames
+
+        result = am.list_structural_frames()
+        assert result["status"] == "success"
+        assert result["count"] == 2
+        assert result["frames"][0]["name"] == "Frame_A"
+        assert result["frames"][0]["line_segment_count"] == 3
+        assert result["frames"][0]["arc_segment_count"] == 1
+        assert result["frames"][0]["end_cap_count"] == 2
+        assert result["frames"][0]["index"] == 0
+        assert result["frames"][1]["name"] == "Frame_B"
+        assert result["frames"][1]["index"] == 1
+
+    def test_empty(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Count = 0
+        doc.StructuralFrames = frames
+
+        result = am.list_structural_frames()
+        assert result["status"] == "success"
+        assert result["count"] == 0
+        assert result["frames"] == []
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.StructuralFrames
+
+        result = am.list_structural_frames()
+        assert "error" in result
+
+
+class TestAddEndCap:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        cap = MagicMock()
+        cap.Name = "EndCap1"
+
+        end_caps = MagicMock()
+        end_caps.Add.return_value = cap
+        end_caps.Count = 1
+
+        frame = MagicMock()
+        frame.EndCaps = end_caps
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_end_cap(0, segment_index=0, cap_type="Inward", treatment="None")
+        assert result["status"] == "created"
+        assert result["type"] == "end_cap"
+        assert result["name"] == "EndCap1"
+        assert result["frame_index"] == 0
+
+    def test_outward_chamfer(self, asm_mgr):
+        am, doc = asm_mgr
+        cap = MagicMock()
+        cap.Name = "Cap2"
+
+        end_caps = MagicMock()
+        end_caps.Add.return_value = cap
+        end_caps.Count = 2
+
+        frame = MagicMock()
+        frame.EndCaps = end_caps
+
+        frames = MagicMock()
+        frames.Count = 2
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_end_cap(
+            1,
+            segment_index=1,
+            cap_type="Outward",
+            treatment="Chamfer",
+            thickness=0.005,
+        )
+        assert result["status"] == "created"
+        assert result["cap_type"] == "Outward"
+        assert result["treatment"] == "Chamfer"
+        assert result["thickness"] == 0.005
+
+    def test_frame_out_of_range(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Count = 1
+        doc.StructuralFrames = frames
+
+        result = am.add_end_cap(3)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        end_caps = MagicMock()
+        end_caps.Add.return_value = None
+
+        frame = MagicMock()
+        frame.EndCaps = end_caps
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_end_cap(0)
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.StructuralFrames
+
+        result = am.add_end_cap(0)
+        assert "error" in result
+
+    def test_no_end_caps_collection(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock(spec=[])  # no attributes
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_end_cap(0)
+        assert "error" in result
+        assert "EndCaps" in result["error"]
+
+
+class TestAddGussetPlate:
+    def test_success(self, asm_mgr):
+        am, doc = asm_mgr
+        plate = MagicMock()
+        plate.Name = "Gusset1"
+
+        gusset_coll = MagicMock()
+        gusset_coll.Add.return_value = plate
+        gusset_coll.Count = 1
+
+        frame = MagicMock()
+        frame.GussetPlates = gusset_coll
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_gusset_plate(0, thickness=0.006, alignment="Center")
+        assert result["status"] == "created"
+        assert result["type"] == "gusset_plate"
+        assert result["name"] == "Gusset1"
+        assert result["thickness"] == 0.006
+        assert result["alignment"] == "Center"
+
+    def test_left_alignment(self, asm_mgr):
+        am, doc = asm_mgr
+        plate = MagicMock()
+        plate.Name = "GussetLeft"
+
+        gusset_coll = MagicMock()
+        gusset_coll.Add.return_value = plate
+        gusset_coll.Count = 1
+
+        frame = MagicMock()
+        frame.GussetPlates = gusset_coll
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_gusset_plate(
+            0,
+            thickness=0.004,
+            alignment="Left",
+            thickness_direction="Right",
+        )
+        assert result["status"] == "created"
+        assert result["alignment"] == "Left"
+        assert result["thickness_direction"] == "Right"
+
+    def test_frame_out_of_range(self, asm_mgr):
+        am, doc = asm_mgr
+        frames = MagicMock()
+        frames.Count = 1
+        doc.StructuralFrames = frames
+
+        result = am.add_gusset_plate(5)
+        assert "error" in result
+        assert "out of range" in result["error"]
+
+    def test_com_returns_none(self, asm_mgr):
+        am, doc = asm_mgr
+        gusset_coll = MagicMock()
+        gusset_coll.Add.return_value = None
+
+        frame = MagicMock()
+        frame.GussetPlates = gusset_coll
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_gusset_plate(0)
+        assert "error" in result
+        assert "None" in result["error"]
+
+    def test_not_assembly(self, asm_mgr):
+        am, doc = asm_mgr
+        del doc.StructuralFrames
+
+        result = am.add_gusset_plate(0)
+        assert "error" in result
+
+    def test_no_gusset_collection(self, asm_mgr):
+        am, doc = asm_mgr
+        frame = MagicMock(spec=[])  # no attributes
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_gusset_plate(0)
+        assert "error" in result
+        assert "gusset plate collection" in result["error"]
+
+    def test_alternative_collection_name(self, asm_mgr):
+        """Test that AsmGussetPlateCollection is found if GussetPlates is missing."""
+        am, doc = asm_mgr
+        plate = MagicMock()
+        plate.Name = "GussetAlt"
+
+        gusset_coll = MagicMock()
+        gusset_coll.Add.return_value = plate
+        gusset_coll.Count = 1
+
+        frame = MagicMock(spec=["AsmGussetPlateCollection"])
+        frame.AsmGussetPlateCollection = gusset_coll
+
+        frames = MagicMock()
+        frames.Count = 1
+        frames.Item.return_value = frame
+        doc.StructuralFrames = frames
+
+        result = am.add_gusset_plate(0)
+        assert result["status"] == "created"
+        assert result["name"] == "GussetAlt"
